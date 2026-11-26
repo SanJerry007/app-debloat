@@ -48,6 +48,8 @@ New versions install into a new version directory, so path-based blocks alone do
 
 ## P4 Plan and Levers
 
+The published script predates Keep Only the Core. Under the current rule, sync and the voice and kaomoji tools are blocked by default with Keep switches (for example `-KeepSync`), and `-BlockNet` stays a `when` option because SGTool is core.
+
 | Target | Lever |
 |---|---|
 | AI assistant, stickers, games, pet, business center | Config gate off, component dirs replaced by read-only same-named files |

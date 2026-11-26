@@ -44,8 +44,9 @@ those IDs.
 
 Required fields: `id`, `kind`, `claim`, `status`, `anchors` (may be empty only for `hypothesis`),
 `app_version`, `created`. Use `from`/`to` for EDGE, `gate` for GATE (the switch location), `vector`
-for RI, and `stage` plus `checkpoint` for a checkpoint answer (below). `depends_on` lists the entries
-this one builds on.
+for RI, `check` plus `actions` for a VER contract probe (Status Travels into the Plan and the
+Manifest), and `stage` plus `checkpoint` for a checkpoint answer (below). `depends_on` lists the
+entries this one builds on.
 
 ## Checkpoint Answers
 
@@ -101,7 +102,7 @@ follows the same rule: build the object and serialize it, never type it through 
 | `CORE` | A core-function contract item and the components it needs | user requirement plus probe |
 | `NET` | Process talks to host or endpoint E | inventory connections, Sysmon 3/22 |
 | `INT` | Integrity behavior: self-check, re-download, forced logout after a change | integrity probe |
-| `VER` | A plan action was applied and its block held (or failed) at a given check | post-apply snapshot, reboot, delayed re-read |
+| `VER` | A plan action was applied and its block held (or failed) at a given check, or a core contract probe passed (or failed) with a named set of actions applied; manifest `verifiedBy` cites these | post-apply snapshot, reboot, delayed re-read, contract probe |
 | `DEC` | A checkpoint answer that is a decision or setting of the run: category and profile, risk tier, RE backend, owner consent, a keep | the entries, output or owner message that decided it |
 
 Add a kind only when none of these fit, and document it at the top of the ledger.
@@ -143,19 +144,24 @@ Rules:
   that applied, or rerun elevated.
 - Promote by adding an anchor, never by rewording the claim. Demote when an anchor stops holding.
 - Prefer early probes over more reading: when an `inferred` EDGE or GATE drives a plan action,
-  confirm it with frida, Procmon or a toggle test before the action ships as a default.
+  confirm it with frida, Procmon or a toggle test; the action ships as a default once that promotes
+  the entry, or once P6 records a contract probe that passed with it applied (`verifiedBy`).
 
 ## Status Travels into the Plan and the Manifest
 
 Every plan action and every manifest action carries one evidence status: the weakest status among
 the ledger entries it relies on (its `because` list, the manifest `rationale`). The manifest copies
-that status verbatim into the action's `evidence` field (and gates `inferred`/`hypothesis` actions
-with `when`); it never upgrades it. The engine refuses a schema 2 manifest whose actions lack it.
+that status verbatim into the action's `evidence` field; it never upgrades it. The engine refuses a
+schema 2 manifest whose actions lack it. The status decides how an action is verified and how it is
+labeled; whether a block is a default is decided by the core contract (everything it does not list
+is blocked, `plan-template.md`).
 
-- `observed` or `anchored`: may be a default action.
-- `inferred` or `hypothesis`: ships inactive behind a named option, with the probe that would promote
-  it written next to the option's help text. It becomes a default only after the ledger entry is
-  promoted and the plan and manifest are regenerated.
+- `observed` or `anchored`: a default when it blocks something outside the contract.
+- `inferred` or `hypothesis`: a default only with `verifiedBy`, the IDs of `VER` entries (below)
+  that record P6 contract probes which passed with this action applied. Without them it ships
+  inactive behind a named option (`when`), with the check that would verify it written in the
+  option's help text. Promoting the ledger entry itself (a new anchor) works too; then the plan and
+  manifest are regenerated with the new status.
 - `negative` entries never justify an action; they justify leaving something alone.
 - When a ledger entry is demoted or marked `stale`, every action that cites it drops with it.
 - Tolerance is verified, not evidence. Whether the app keeps running without the blocked file (a
@@ -165,11 +171,32 @@ with `when`); it never upgrades it. The engine refuses a schema 2 manifest whose
   it. When P6 shows the app does not tolerate the block, record a `VER` with status `negative` and
   change or drop the action. An action that touches a component an `L-CORE` entry depends on still
   needs that contract's probe.
+- `VER` entries for `verifiedBy`: one per contract probe and action group, where the group is the
+  set of manifest actions applied while the probe ran (all defaults, or the defaults plus one `when`
+  action under test, so a failure names its cause). Record the probe (`depends_on` the `L-CORE`
+  entry), the check (after apply, after reboot, after the repair trigger), the version, and the
+  manifest action ids (each action's `id`, not the plan's `A-NN` row numbers; plan.md names both)
+  in `actions`. An action may cite a `VER` entry in `verifiedBy` only when it is in that
+  entry's `actions`, the probe passed, and the version matches; a failed probe is a `VER` with status
+  `negative`, and no action cites it.
+
+  ```json
+  {"id": "L-VER-012", "kind": "VER",
+   "claim": "Sign-in, upload and download (L-CORE-001) passed after apply with the defaults plus crash-net (A-09) applied.",
+   "status": "observed", "app_version": "2.3.1", "check": "after apply",
+   "actions": ["popnews-block", "toast", "crash-net"],
+   "anchors": [{"type": "log", "source": "verification.md, probe 3", "time": "2026-01-15T14:00Z",
+                "line": "upload 1 MB test file: ok; download: sha256 matches"}],
+   "depends_on": ["L-CORE-001"], "created": "2026-01-15", "notes": ""}
+  ```
+
+  `L-VER-013` records the same probe and action group after the reboot (`"check": "after reboot"`).
+  `crash-net` becomes a default by citing both: `"verifiedBy": ["L-VER-012", "L-VER-013"]`.
 - Owner choices keep their evidence. When the owner asks for an option to be passed at apply (for
   example "block the updater tasks" on an `inferred` action), the plan lists it as `owner choice`,
   and the action keeps its evidence status unchanged in the plan, the manifest and the ledger. The
   choice is the owner's decision, not a promotion; it does not make the action a default for anyone
-  else, and the probe that would promote it stays written next to the option.
+  else, and the check that would verify it (for `verifiedBy`) stays written next to the option.
 
 ## Anchor Types
 
@@ -223,26 +250,33 @@ output back into the binary or the analysis database as if it were vendor text.
 - Open hypotheses: every `hypothesis` entry with the probe that would settle it. This list is the
   next work item when a run resumes.
 
-`plan.md` follows `plan-template.md` (five mandatory sections). Each action names the entries that
-justify it, the copied status, and the check that proves it:
+`plan.md` follows `plan-template.md` (five mandatory sections). Each action names its manifest `id`
+in brackets, the entries that justify it, the copied status, and the check that proves it:
 
 ```
-A-04  Block PopNews.exe by placeholder directory plus deny-write ACL
+A-04  [popnews-block]  Block PopNews.exe by placeholder directory plus deny-write ACL
       because: L-EDGE-003 (observed), L-RI-004 (observed)   status: observed   default
       core impact: none (L-CORE-001 does not depend on it)
       verify:  process absent after login and after the repair trigger in L-RI-004;
                ExampleApp.exe starts and L-CORE-001 passes without PopNews.exe (tolerance) -> record L-VER-007
 
-A-06  Disable the AcmeCorp updater tasks
+A-06  [updater-tasks]  Disable the AcmeCorp updater tasks
       because: L-RI-005 (inferred: task names only, SYSTEM tasks not readable unelevated)
       status: inferred   option -DisableUpdaterTasks   owner choice (passed at apply on the owner's request)
-      promote by: elevated task export showing the action runs UpdHelper.exe
+      verify by: L-CORE-001 after apply and after reboot with A-06 applied (then verifiedBy, default)
+
+A-09  [crash-net]  Firewall CrashSender.exe (outbound)
+      because: L-NET-004 (inferred: name and strings suggest crash reports only)
+      status: inferred, verified by L-VER-012, L-VER-013   default   keep: -KeepCrashReports
+      verify:  no CrashSender.exe connection in the after-apply capture; L-CORE-001 passed with it applied
 ```
 
 Rules for the plan:
 
-- An action whose status is `inferred` or `hypothesis` is an option, not a default. When all its
-  entries are `hypothesis`, it is a probe first: run the probe, update the ledger, then decide.
+- An action whose status is `inferred` or `hypothesis` is an option until `verifiedBy` names the
+  `VER` entries of contract probes that passed with it applied; then it is a default and keeps its
+  status. When all its entries are `hypothesis`, it is a probe first: run the probe, update the
+  ledger, then decide.
 - A decision to leave a component untouched is recorded with its entries, like an action.
 - An action touching a component listed under any `L-CORE` entry needs that contract's probe in its
   `verify` line.

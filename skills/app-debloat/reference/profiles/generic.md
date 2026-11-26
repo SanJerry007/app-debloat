@@ -61,7 +61,7 @@ Least likely to be flagged or reverted first:
 5. Outbound firewall rule by program path for a helper that has no core duty.
 6. IFEO `Debugger` for vendor-unique helper names only, pointing at a path that does not exist (the engine's `ifeo-block`); re-read after a delay because Defender can remove it.
 
-Never in any profile: binary patching, redistributing modified installers, extracted keys or decrypted configs in the public repo, hosts entries for shared CDNs or Microsoft domains, `sc delete`, disabling Defender, killing processes by name.
+Never in any profile: unlocking paid or VIP features, publishing or redistributing modified vendor files or installers, extracted keys or decrypted configs in the public repo, hosts entries for shared CDNs or Microsoft domains, `sc delete`, disabling Defender, killing processes by name. Vendor edits (CSS, skin XML, HTML, JS, asar entries, exact byte patches) are allowed on the owner's machine at run time, in the normal tier, through the engine's vendor edit types (`levers.md`, lever 12).
 
 ## No Profile Fits
 

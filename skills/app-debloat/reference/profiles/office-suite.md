@@ -22,7 +22,7 @@ WPS Office (Windows), as reported by community sources; verify on the installed 
 | Update task and service | `WpsUpdateTask`, `WpsUpdateService` | Deleted tasks come back on restart (https://blog.csdn.net/BerryKiki/article/details/129928689); disable and lock instead |
 | Updater exe | `wtoolex\wpsupdate.exe` | Community lever is a same-name dummy file (same source) |
 | CEF host watchdog | Main process restarts the web host | Not a vector to fight; the host is shared by core UI |
-| Cloud service | `WPSCloudService`, `wpscloudsvr.exe` autostart | Optional if cloud docs are not in the contract |
+| Cloud service | `WPSCloudService`, `wpscloudsvr.exe` autostart | Blocked by default unless cloud docs are in the contract (then kept, with the reason) |
 | File associations | Update re-takes `.docx/.xlsx/.pptx/.pdf` | Config tool has "re-associate on upgrade" off switch (https://bbs.wps.cn/topic/14841) |
 | Explorer integration | Namespace items, context menus, "upload to cloud" verbs | Re-registered by repair |
 | Repair from config tool | Restores removed components | P7 must re-assert |

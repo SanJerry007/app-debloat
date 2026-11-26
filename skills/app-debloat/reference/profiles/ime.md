@@ -28,7 +28,7 @@ Third-party pinyin and other CJK IMEs (Sogou, QQ Pinyin, Baidu, iFlytek and simi
 | User settings | `HKCU\Software\<Vendor>*` values, `%USERPROFILE%\AppData\LocalLow\<Vendor>\<id>\*.ini` | Often only hide the UI entry; the component still loads. Missing value can mean "on", so write 0, do not delete. LocalLow because the IME runs inside low-integrity hosts. |
 | Shared-memory settings | Named file mapping plus mutexes shared by all host processes | The running IME writes the whole block back to disk on refresh and clears read-only first. Editing the file while any host has the IME loaded gets overwritten. Edit before logon (one-shot boot task) or not at all. |
 | Server switches | Remote config SDK, popup and task lists fetched hourly | Verify behavior (process, module, connection), not file state. Test what happens when the fetch fails. |
-| Signature checks | Before launching helpers and before `LoadLibrary` of components | Another reason not to patch binaries. Never set a vendor "no check signature" registry relaxation. |
+| Signature checks | Before launching helpers and before `LoadLibrary` of components | A byte patch of a signed helper or component fails these checks, so prefer placeholders and skin edits. Never set a vendor "no check signature" registry relaxation. |
 
 ## Core: Do Not Touch
 
@@ -37,7 +37,7 @@ Third-party pinyin and other CJK IMEs (Sogou, QQ Pinyin, Baidu, iFlytek and simi
 - `ctfmon.exe` and Windows TSF components (never block, never leave stopped).
 - The cloud candidate process if the owner uses cloud candidates (decide in the core contract; it may carry an ad SDK that can be placeholdered separately).
 - The settings / tool server if the settings UI or dictionary import is part of the contract.
-- The user dictionary and its sync process unless the owner opts out (`-NoSync`-style switch).
+- The user dictionary (local learning is part of typing). Account sync is not typing: it is blocked by default with a `-KeepSync`-style switch, unless the owner lists sync in the contract.
 
 ## Levers
 
@@ -52,7 +52,7 @@ Use (in this order):
 
 Avoid:
 
-- Patching the `.ime` or daemons (signature checks, every update undoes it).
+- Byte patches of the `.ime` or its daemons: their signature checks refuse a patched file, and every update brings the original back (a drift FAIL until the sweep is redone). A skin XML or stylesheet edit (`xml-attr-set`, `file-text-append`) that only hides an entry is the vendor edit to try first.
 - Unregistering the TSF profile or deleting the CLSID (removes the IME).
 - Killing `ctfmon.exe` or Explorer without restarting them in `finally`.
 - Editing user settings while host processes hold the shared block.
