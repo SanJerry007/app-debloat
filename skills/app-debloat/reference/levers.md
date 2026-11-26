@@ -1,6 +1,6 @@
 # Neutralization Levers
 
-Pick the least-flagged lever that actually closes the path. Levers 1 to 9 are ordered least likely to be flagged by antivirus first; 10 and 11 (registry entries, browser policy) are low-risk levers that the Hijack Recipes below lean on. Every lever is journaled with its original state on first touch, and every lever has an undo.
+Pick the least-flagged lever that actually closes the path. Levers 1 to 9 are ordered least likely to be flagged by antivirus first; 10 and 11 (registry entries, browser policy) are low-risk levers that the Hijack Recipes below lean on; 12 (vendor edits) changes the vendor's own files and comes after the levers that block from outside. Every lever is journaled with its original state on first touch, and every lever has an undo.
 
 Columns used in each entry: Stops, Survives upgrade, AV risk, Reversible, Pitfalls.
 
@@ -36,6 +36,7 @@ Delete `x.exe` (or a DLL) and create an empty directory named `x.exe` at the sam
   - Only for files with no static or delay import from any kept binary. For a DLL, confirm it is loaded dynamically (`LoadLibrary` with a checked result) using imports, delay imports and an xref to the failure branch, then confirm at runtime (thread count or module list drops, host keeps running).
   - Stop the owning process by PID first; a loaded DLL cannot be removed.
   - The parent must not be writable to the updater in a way that lets it remove the placeholder; if it is, add lever 3.
+  - A page or image that a Chromium window loads (a `file://` URL, an ad window's html, a banner png): use `file-stub` (`empty-html`, `empty-png` or `empty`), a read-only file with inert content, not a folder; a folder in its place shows up as an "Index of" listing. `file-stub` takes over a folder placeholder the tool placed at the same path, keeping its backup, and like a placeholder it keeps a vendor-restored build as `backup\<key16>.<sha8>.bin` before stubbing it again.
 
 ## 3. File or Directory ACL Deny
 
@@ -94,7 +95,7 @@ Block rule for a specific executable path: outbound by default, `direction: Inbo
   - A block rule beats the vendor's allow rules for the same traffic, so the vendor's rules can stay. Loopback is never filtered: a block does not touch a local hand-off listener on 127.0.0.1, and does not protect one either.
   - Fallback when a service change is denied (security-suite veto, driver protection): an outbound rule for the service exe and for each exe it launches stops its downloads while the service still runs. Pair it with task disable for its wake tasks, and say in `plan.md` that the service itself still starts.
   - Traffic from a DLL belongs to the host process. You cannot block an in-process SDK or an IME DLL loaded into a browser without blocking the browser.
-  - Blocking a helper that also downloads wanted content (dictionaries, skins) breaks that content. Make it opt-in.
+  - Blocking a helper that also downloads what a core function needs (the dictionaries typing uses) breaks that function: leave it, or make the block a `when` option that says what breaks. Content outside the contract (skins, themes) is no reason to keep the helper.
 
 ## 7. Shell Extension Block
 
@@ -131,8 +132,12 @@ Add the extension CLSID under `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Sh
 - Stops: name resolution of vendor-specific hosts, including from in-process SDKs.
 - Survives upgrade: yes.
 - AV risk: high for Microsoft domains (`HostsFileHijack`), medium otherwise.
-- Reversible: remove lines between the script's markers.
-- Pitfalls: discouraged for shared vendor domains (one company's CDN or remote config shared by several of its apps). Prefer a router, DNS filter or proxy the owner already runs. Never touch Microsoft domains.
+- Reversible: `-Uninstall` removes exactly the block it wrote, and the newline it added before it; when that write failed after its journal line, it removes the block the file holds between the same markers (while it holds only the tool's own lines), and every line an engine before 1.7 wrote for the app.
+- What the engine writes: one block per action between `# AppDebloat:<app>:<action> begin` and `end`, with `0.0.0.0 <name>` and `:: <name>` for each name; a name the owner already maps outside the tool's lines is left to the owner (WARN). It refuses wildcards, IP addresses and shared domains (Microsoft, Windows Update, Google, Apple, Cloudflare, Akamai, certificate status hosts and CDN suffixes; a brand word counts only as the start of the registrable domain, so `applet.vendor.example.com` passes) and clears the DNS client cache after apply and undo. Always a `when` option with `acknowledgeFlagging`.
+- Pitfalls:
+  - Discouraged for shared vendor domains (one company's CDN or remote config shared by several of its apps). Prefer a router, DNS filter or proxy the owner already runs.
+  - It only reaches apps that resolve names through Windows. Check the DNS path before proposing it: `strscan.py --kw` for DNS-over-HTTPS and vendor resolvers (`dns-query`, `httpdns`, `dns.google`, `dns.alidns.com`, `8.8.8.8`, `223.5.5.5`), live connections to resolver addresses, and `Get-DnsClientCache` after use. An app with its own resolver ignores hosts; there, only a per-program firewall rule fits.
+  - A system proxy resolves names itself: while one is on, the app's traffic bypasses hosts. The owner then adds the same names as reject rules in the proxy client, outside the script.
 
 ## 10. Registry Entry Removal
 
@@ -158,21 +163,57 @@ Add the extension CLSID under `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Sh
 - AV risk: low.
 - Reversible: only the value the tool wrote is removed, while it still holds the id; keys it created go while empty.
 - Pitfalls:
-  - While any policy value exists, the browsers show "Managed by your organization". Some owners read that as malware. Ship it as an option with that sentence in the help, a default only when the owner agrees.
+  - While any policy value exists, the browsers show "Managed by your organization". Some owners read that as malware. The block is still a default (the extension is the vendor's hook into other software): state the banner in the plan and the README, and give it a Keep switch (`KeepBrowserExtension`) whose help says the switch avoids the banner.
   - Machine-wide only when the list in force is HKLM: then every Windows user of that browser gets the block. Written to HKCU, it covers only the account that ran `-Apply`; the plan says which list it uses.
   - Other Chromium browsers (Brave, Vivaldi, a vendor's own Chromium fork) read their own policy paths and are not covered.
 
+## 12. Vendor Edits
+
+Edit the vendor's own files on the owner's machine, at run time, when no switch, placeholder or block from outside reaches an ad or a non-core feature: a slot drawn by the same page, window or skin as core UI, a promo flag in a bundle's own config, a popup routine in a DLL, a stored integrity hash that guards the file being edited. Owner decision (2026-11-26): the skill may edit vendor UI resources (CSS, skin XML, HTML, JS, entries inside `.asar` archives) and binaries (exact byte patches, stored integrity hashes included) this way. Two things stay forbidden: unlocking paid or VIP features (license bypass), and publishing modified vendor files or extracted keys; a public repo ships only the script, which makes each edit locally from the original it finds.
+
+Engine types (`manifest.md`, Vendor Edits): `file-text-append`, `xml-attr-set`, `file-text-replace`, `asar-edit`, `byte-patch`; `file-stub` (lever 2) shares the sha256 pin. Each pins the analysed original by `expectSha256`, edits only that original or the tool's own earlier edit over it (several actions may chain on one file; an edit changed in a rebuilt manifest is made again from the bytes under its old write while it is the newest edit of the file), keeps the bytes before each edit in `backup\`, and `-Uninstall` puts them back byte for byte while the file is exactly what the tool wrote. They follow the same default, `verifiedBy` and `when` rules as every other action.
+
+Prefer, in this order:
+1. Edits that only change rendering: CSS that hides an ad selector, a skin element set invisible or to zero size, a promo element cut from a page. What the client sends to the vendor stays as it was.
+2. Client logic that only decides what is shown: a bundle's own flag (`showVipBanner:!0` to `!1`), the call that opens a popup.
+3. Edits that change what the client sends to the vendor's servers (an ad-request or telemetry parameter) and byte patches of code: only when 1 and 2 cannot reach the feature, with the anchor in the ledger, and for an account-bound app with the ban risk stated. Never a field sent to a payment, cashier, license or login endpoint.
+
+Never an edit that unlocks a paid feature, lifts a speed or quota limit, or fakes a membership.
+
+- Stops: exactly what the edited bytes draw or run, including slots no outside lever can reach.
+- Survives upgrade: no. A new build of the file has another sha256: the plan FAILs with `drift` and writes nothing until the ad sweep is re-run and `expectSha256` lists the new original. When an update or repair puts an analysed original back, an action with `reapply` edits it again.
+- AV risk: low for text files and asar entries; medium for a PE byte patch (an invalidly signed vendor binary looks like tampering to some products).
+- Reversible: yes, byte for byte, from `backup\` (one copy per content, named by its sha256).
+- Pitfalls:
+  - Pins first. Run `scripts/ui_pin_map.py` over the web UI folders and every `.asar`: it lists the files that an SRI attribute, a runtime chunk hash map (webpack `sriHashes`), a native hash list, asar header integrity or an exe pins. Edit an unpinned file, or update the pin in the same plan: `asar-edit` rewrites the edited entries' header integrity itself; an SRI value is a `file-text-replace` of the html; a hash stored in a binary is a `byte-patch` from the old value to the new one. Never leave a pin that no longer matches.
+  - Electron fuses. With `EnableEmbeddedAsarIntegrityValidation` on (usually with `OnlyLoadAppFromAsar`), the exe checks the sha256 of the asar header at start against a value in its `INTEGRITY`/`ELECTRONASAR` resource and exits on a mismatch. `ui_pin_map.py` reads the fuse wire (sentinel `dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX`, then one state byte per fuse: `0` off, `1` on, `r` removed) and says whether the exe holds the header's sha256; `npx @electron/fuses read --app <exe>` reads the fuses too, read-only. The `asar-edit` plan line prints the header sha256 before and after: add a `byte-patch` of the exe from the old 64-hex value to the new one, or choose another lever.
+  - Authenticode. A byte patch invalidates the signature of a PE file, and so does any edit of a signed file. A loader that verifies signatures (a component manager, a helper started only when signed, an IME registration) then refuses it; the integrity probe at P0 tells. The PE checksum field is not checked for user-mode exes and DLLs.
+  - Exact counts. A literal, regex, tag match or byte pattern that occurs more or fewer times than `count` refuses the edit; byte patterns count overlapping occurrences, and two that overlap refuse the patch. Anchor it on text unique to the ad component (a class, an id, a string only the ad SDK uses: `strscan.py --kw`).
+  - Containers. Hide the ad element, never the element that also holds core UI (a drop zone, a file list); the P6 screenshot checks it.
+  - Encoding. A skin in GBK or another code page needs `encoding` when the edit writes non-ASCII text; ASCII edits keep every other byte as it is.
+  - Running apps. List the exe that holds the file open (Electron maps its asar while it runs) in `onlyWhenNotRunning`.
+  - Account-bound apps. An in-tree edit needs the owner's consent for that app (`safety.md`), and a client-side check may still flag a modified build.
+
+| Type | When Safe | Undo | After an App Update |
+|---|---|---|---|
+| `file-text-append` | an unpinned stylesheet, page or script; the block only hides ad selectors or adds a `<style>` | the bytes before the edit, from `backup\` | new build: drift FAIL; an analysed original back: appended again (`reapply`) |
+| `xml-attr-set` | skin XML whose matched element (`Name="VipInfo"`) is the ad entry, not a container of core UI | same | same |
+| `file-text-replace` | a literal or regex unique to the ad code path, at an exact count | same | same |
+| `asar-edit` | entries that nothing outside the archive pins (or the exe pin is patched in the same plan); not `unpacked` | the whole archive, from `backup\` (as large as the archive) | same; a fresh asar from the updater is either an analysed original or drift |
+| `byte-patch` | an exact pattern at an anchored site (RVA and xref in the ledger), found `count` times; the signature loss accepted | same | same |
+| `file-stub` | a file only the ad references (lever 2 rules), such as a page or image a Chromium window loads | the original, while the stub is unchanged | a different build the vendor restored is kept as `<key16>.<sha8>.bin`, then stubbed again; with `expectSha256` an unknown build is drift |
+
 ## Hijack Recipes
 
-How the levers above answer the hijacks the cross-app sweep finds (`pipeline.md` P1 steps 5 and 6). Evidence rules apply as everywhere: a recipe is a default only on `observed` or `anchored` entries.
+How the levers above answer the hijacks the cross-app sweep finds (`pipeline.md` P1 steps 5 and 6). Each hijack is a change the app made to the system, so its recipe is a default with a Keep switch for an owner who wants the feature. Evidence rules apply as everywhere: on `inferred` or `hypothesis` entries the recipe needs `verifiedBy` (a P6 contract probe that passed with it applied) before it is a default.
 
-**Inbound Block for P2P.** A BitTorrent, PCDN or upload-sharing engine listening on all interfaces, often opened up by vendor inbound allow rules on every profile. Lever: `firewall-block-program` with `"direction": "Inbound"` on each exe that listens and each exe a vendor inbound rule names (read the rule's program). The block wins over the vendor's allow rules, outbound transfers keep working, and loopback listeners are not touched. Peers can no longer connect in, so seeding to them stops. Never block outbound on the transfer host: core transfers die. Mappings the engine already requested by UPnP stay on the router until they expire or the router restarts; remove them there. Promote to a default only after the owner's transfer test passes with it applied (`pipeline.md` P1 step 6). The in-app P2P upload switch, where it is plain, is the narrower first choice.
+**Inbound Block for P2P.** A BitTorrent, PCDN or upload-sharing engine listening on all interfaces, often opened up by vendor inbound allow rules on every profile. Lever: `firewall-block-program` with `"direction": "Inbound"` on each exe that listens and each exe a vendor inbound rule names (read the rule's program). The block wins over the vendor's allow rules, outbound transfers keep working, and loopback listeners are not touched. Peers can no longer connect in, so seeding to them stops. Never block outbound on the transfer host: core transfers die. Mappings the engine already requested by UPnP stay on the router until they expire or the router restarts; remove them there. It is a default; the owner's transfer test with it applied is its P6 check (a `VER` entry), and the plan states that seeding to peers stops, with a Keep switch that keeps it (`pipeline.md` P1 step 6). The in-app P2P upload switch, where it is plain, is the narrower first choice.
 
-**Overlay Removal.** Explorer has 15 overlay slots and Windows keeps 4, so only the first 11 handlers that load, in identifier name order, get an overlay; a vendor that names its identifiers with leading spaces pushes other apps' sync icons out. Lever: `reg-delete-key` on the app's `ShellIconOverlayIdentifiers` subkeys in both views (one action per view, `match` on the names or `matchDefault` on the CLSIDs), plus `shellext-block` on the CLSIDs so a re-registration does not load. It takes effect after Explorer restarts, which the engine does not do: the owner signs out or restarts Explorer. Check the inventory `shell_ext` rank afterwards. Keep the overlays when the owner uses the vendor's sync folder.
+**Overlay Removal.** Explorer has 15 overlay slots and Windows keeps 4, so only the first 11 handlers that load, in identifier name order, get an overlay; a vendor that names its identifiers with leading spaces pushes other apps' sync icons out. Lever: `reg-delete-key` on the app's `ShellIconOverlayIdentifiers` subkeys in both views (one action per view, `match` on the names or `matchDefault` on the CLSIDs), plus `shellext-block` on the CLSIDs so a re-registration does not load. It takes effect after Explorer restarts, which the engine does not do: the owner signs out or restarts Explorer. Check the inventory `shell_ext` rank afterwards. It is a default; a Keep switch (`KeepOverlays`) keeps them for an owner who uses the vendor's sync folder.
 
-**Native Messaging Host.** A key `Software\<browser vendor>\<browser>\NativeMessagingHosts\<name>` (HKCU, HKLM, and WOW6432Node with `view: 32`) whose default value names a manifest JSON, which names the host exe. Lever: `reg-delete-key` with `reapply`, `matchDefault` on the manifest path. An app that rewrites the key at every launch makes that a race the watch task loses, so placeholder the target instead: `file-placeholder-dir` on the manifest JSON (the rewritten key then points at a folder, and the browser cannot start the host) or on the host exe. Probe once that the app starts cleanly with the placeholder, then promote.
+**Native Messaging Host.** A key `Software\<browser vendor>\<browser>\NativeMessagingHosts\<name>` (HKCU, HKLM, and WOW6432Node with `view: 32`) whose default value names a manifest JSON, which names the host exe. Lever: `reg-delete-key` with `reapply`, `matchDefault` on the manifest path. An app that rewrites the key at every launch makes that a race the watch task loses, so placeholder the target instead: `file-placeholder-dir` on the manifest JSON (the rewritten key then points at a folder, and the browser cannot start the host) or on the host exe. Probe once that the app starts cleanly with the placeholder and record it as a `VER` entry (for `verifiedBy` when the entry is not observed).
 
-**Browser Extension.** A vendor extension pushed through `Extensions\<id>` keys, a policy, or a profile entry written from outside: lever 11, with the "Managed by your organization" banner stated in the option's help. Without the policy, `reg-delete-key` on the `Extensions\<id>` keys removes the install path but not an extension already in a profile.
+**Browser Extension.** A vendor extension pushed through `Extensions\<id>` keys, a policy, or a profile entry written from outside: lever 11, a default with the "Managed by your organization" banner stated in the plan, the README and its Keep switch's help. Without the policy, `reg-delete-key` on the `Extensions\<id>` keys removes the install path but not an extension already in a profile.
 
 **Office Add-In.** Add-ins register under `Software\Microsoft\Office\<app>\Addins\<ProgID>` with `LoadBehavior` (3 loads at start). Levers, narrowest first: a placeholder on the add-in DLL after the import check (nothing kept imports it), which stops both registration and loading; `reg-delete-key` on the `Addins` key the vendor wrote, with `reapply` (reactive: it acts only after the vendor registered); and, as an inferred addition, the per-user Office policy `HKCU\Software\Policies\Microsoft\Office\16.0\<App>\Resiliency\AddinList` with a string value `<ProgID>` = `0` (always disabled), which holds before any registration. The policy is written in the HKCU of the elevated account, so it reaches the owner only when the owner elevates with the same account. Never pre-create `Addins\<ProgID>` with `LoadBehavior` 0: Office then lists an add-in without a server, and the vendor's registration writes 3 over it.
 
@@ -182,9 +223,9 @@ How the levers above answer the hijacks the cross-app sweep finds (`pipeline.md`
 
 **In-App Update Downloaders.** The main process downloads a full installer into the profile (for example `{userData}\updates`) and offers it later, outside the blocked updater. Lever: `acl-deny-write` with `emptyFirst` on that folder (no backup; the package is hundreds of MB), with `reapply`; the folder is outside the install root, so list it in the manifest's `allowedRoots`. A deny on the folder does not stop anyone with delete rights on its parent from removing the empty folder and creating a new one; if a later run shows a fresh download, use `dir-placeholder-file`. Tell the owner not to accept the "update ready" prompt: the new version is outside `supported.versions`, and every `-Auto` run stops re-applying until P1 to P3 are re-run.
 
-## Last Resort, Not in Public Outputs
+## Not Levers, Not in Public Outputs
 
-Binary patching (`ret` a popup routine), injected bypass DLLs, signature-check bypass values. These pin to one build, break Authenticode (component loaders often verify signatures), carry ban and legal risk, and are excluded from public repos (see `safety.md`). If the gate is in-binary only and no lever above works, record it as a residual in the ledger.
+Injected bypass DLLs, memory edits and signature-check bypass values (a vendor's own "skip signature check" switch) are not levers: they load code into the vendor's processes or switch off a check that protects the owner. Modified vendor files, extracted keys and decrypted configs never go into a public repo; a per-app repo ships the script, which makes each vendor edit on the owner's machine (`safety.md`). If no lever above works, record a residual in the ledger.
 
 ## Choosing Quickly
 
@@ -202,9 +243,14 @@ Binary patching (`ret` a popup routine), injected bypass DLLs, signature-check b
 | P2P or upload engine listening on all interfaces | Firewall per program, `direction: Inbound` | The app's P2P switch, if plain |
 | Overlays pushing other apps' icons out | Delete the identifier keys in both views, restart Explorer | Shell extension block on the CLSIDs |
 | Native messaging host rewritten at every launch | Placeholder on the host manifest JSON or exe | Key delete with `reapply` |
-| Browser extension pushed by the app | `browser-ext-block` (option: policy banner) | `removeExternal` |
+| Browser extension pushed by the app | `browser-ext-block` (default; banner stated, Keep switch `KeepBrowserExtension`) | `removeExternal` |
 | Office or WPS add-in | Placeholder on the add-in DLL after the import check | `AddinList` policy `0` (inferred) |
 | One vendor value in a shared key | `reg-delete-value` | StartupApproved `Binary` flag for a Run value (`Run32` for a `WOW6432Node` Run value) |
 | Default app taken over | Vendor switch off; the owner picks again | `reg-delete-value` on the vendor's claims |
 | Clipboard watcher | The app's own switch (Settings Map) | none |
 | In-app downloader staging an installer | `acl-deny-write` with `emptyFirst`, folder in `allowedRoots` | `dir-placeholder-file` |
+| Ad drawn by a page or skin that also draws core UI | `file-text-append` CSS on an unpinned stylesheet, or `xml-attr-set` on the skin element (`ui_pin_map.py` first) | `asar-edit` of the bundle's page, style or config |
+| Ad page or image a Chromium window loads | `file-stub` (`empty-html`, `empty-png`) | none |
+| Promo flag in a bundle's own config | `file-text-replace` with an exact count | `asar-edit` when it lives in the asar |
+| Popup decided in native code, no switch | `byte-patch` at the anchored site, signature loss stated | a residual in the ledger |
+| An exe pins the asar header (embedded asar integrity) | `byte-patch` of the stored header sha256 next to the `asar-edit` | another lever |

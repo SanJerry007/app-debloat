@@ -13,6 +13,10 @@ Release history is recorded in [CHANGELOG.md](CHANGELOG.md).
 - RE backend doctor and installer for REA + Ghidra 12.1.4 + JDK 21, with ReVa or pyghidra-mcp and pefile/capstone fallbacks.
 - Verification limits: the engine was exercised in live apply, verify and watch-task runs on three real apps and on synthetic trees; there is no sandbox suite for repeatable apply, reboot and repair cycles yet.
 
+## Unreleased
+- Keep only the core: everything outside an app's core function contract, its changes to the system included, is blocked by default; options are mainly Keep switches (`unless`) that keep one feature, the few `when` options that remove more say why they are not defaults, and the dry run lists what each one keeps or enables.
+- `verifiedBy` on manifest actions: an `inferred` or `hypothesis` action is a default once P6 `VER` entries show the core contract held with it applied, after apply and after a reboot; the plan labels it `evidence inferred, verified by L-VER-012, L-VER-013`.
+
 ## Planned
 - Windows Sandbox and Hyper-V checkpoint harness for repeatable apply, reboot and repair cycles.
 - Order manifest actions by antivirus-flag risk automatically instead of by manifest order.

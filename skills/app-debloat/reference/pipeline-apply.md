@@ -14,20 +14,22 @@ Never work around a declined prompt (no scheduled task as SYSTEM, no other eleva
 
 ## P4 Plan
 
-Goal: a reviewed `plan.md` with the five mandatory sections of `reference/plan-template.md`: core preservation, targeted levers, durability, reversibility, feasibility and honesty.
+Goal: a reviewed `plan.md` with the five mandatory sections of `reference/plan-template.md`: core preservation, targeted levers, durability, reversibility, feasibility and honesty. Everything the core function contract does not list is blocked by default, the app's changes to the system included (context menus, overlays, This PC entries, file and protocol associations, autostart, tray residency, browser hooks and extensions, Office add-ins, services, tasks, P2P exposure, toasts); the plan lists what is kept and why.
 
 Steps:
-1. Label every component: core, ad, AI, telemetry, updater, repair, unknown. Unknown stays untouched.
-2. Choose levers from `reference/levers.md`, least-flagged and narrowest first. Prefer disable over delete, block over patch, per-binary over machine-wide.
-3. For each action write: target, lever, evidence IDs and copied status, default or named option, original state and ownership, undo with its conflict rule, verify check, and whether `-Install` may re-assert it (only blocking actions).
+1. Label every component and system change: core, ad, AI, telemetry, updater, repair, promo, unknown. Core is what a contract item needs; everything else is a target. Unknown stays untouched until it is mapped, or until a P6 check shows the contract holds with it blocked (then the block is a default with `verifiedBy`).
+2. Choose levers from `reference/levers.md`, least-flagged and narrowest first. Prefer disable over delete, a block from outside over a vendor edit, an edit that only changes rendering over one that changes logic or what the client sends, per-binary over machine-wide. Before a vendor edit (lever 12), run `scripts/ui_pin_map.py` over the web UI folders and asar archives and pin every edited file's analysed original in `expectSha256`.
+3. For each action write: target, lever, evidence IDs and copied status, `default` (with its Keep switch, if the owner may want the feature) or `option` with the reason it is not a default, any side effect on other software, original state and ownership, undo with its conflict rule, verify check, and whether `-Install` may re-assert it (only blocking actions).
 4. Map every `L-RI` path to a control and a reapply trigger; state version and path drift handling.
 5. Get the owner's consent for account-bound apps before anything in-tree is planned.
 6. Copy the Settings Map (`pipeline.md` P2 step 6) into plan section 5: the switches the plan sets, with their toggle probe results, and every switch only the owner can flip (encrypted or server-side), as owner actions with the menu path (`plan-template.md`).
 
 Checkpoints (each answer a ledger entry with `stage` `P4`, `ledger.md`, Checkpoint Answers):
-- What looks like bloat but is core: helpers that carry dictionary sync, hotkeys, fan or EC control, the main window's host, cloud candidate engines. Each "keep" gets a reason; leaving a component alone is a valid outcome.
+- What looks like bloat but is core: helpers a contract item needs (hotkeys, fan or EC control, the main window's host, a cloud candidate engine or dictionary sync when the contract lists it). Each "keep" gets a reason; leaving a component alone is a valid outcome.
+- Is every non-core feature and system change found at P1 and P2 either blocked by default or kept with a reason? Is each option a Keep switch, or does it say why it is not a default?
 - Does this app tolerate in-tree changes (P0 tier)? If not, only services, tasks, firewall, IFEO and external config.
-- Is any default action `inferred` or `hypothesis`? Move it behind an option. Options the owner chooses to pass at apply are listed as "owner choice" with their evidence status unchanged. Does any sentence promise complete blocking without a `VER` entry? Reword it.
+- Is any default action `inferred` or `hypothesis` without `verifiedBy`? Move it behind a `when` option and name the P6 check that would verify it. Options the owner chooses to pass at apply are listed as "owner choice" with their evidence status unchanged. Does any sentence promise complete blocking without a `VER` entry? Reword it.
+- Does a default change how other software behaves (a browser policy banner, magnet links without a handler, seeding stopped)? Then section 2 and the per-app README state it with the Keep switch that avoids it.
 - Does blocking an updater freeze a browser engine or a network-facing component? Then section 5 states the security-update cost.
 - Checks are split into proposed and performed.
 
@@ -39,7 +41,7 @@ Artifacts: `plan.md` (private).
 Goal: one idempotent PowerShell script for the app.
 
 Steps:
-1. Write the plan as a manifest (`reference/manifest.md`): actions with targets, levers, evidence IDs, the copied evidence status and reapply flags, not ad hoc code. Paths use the `{root}` token. Settings files use `ini-set` or `json-set`; files that must survive but may be edited by those actions go in `core.preserve`, files nothing may touch in `core.files`. `inferred` and `hypothesis` actions get a `when` option and are off by default. App-specific logic (for example a config codec) goes into a hooks file as clearly named scriptblocks.
+1. Write the plan as a manifest (`reference/manifest.md`): actions with targets, levers, evidence IDs, the copied evidence status and reapply flags, not ad hoc code. Paths use the `{root}` token. Settings files use `ini-set` or `json-set`; files that must survive but may be edited by those actions go in `core.preserve`, files nothing may touch in `core.files`. Non-core blocks have no `when`; a Keep switch goes in `unless`. `inferred` and `hypothesis` actions get a `when` option and are off by default until P6 verifies them, then `verifiedBy` replaces the `when`. App-specific logic (for example a config codec) goes into a hooks file as clearly named scriptblocks.
 2. Build the single-file script: dot-source `scripts/DebloatEngine.ps1`, then `New-AppScript -ManifestPath <manifest.json> -HooksPath <hooks.ps1> -OutFile <App>Debloat.ps1 -EnginePath <path to DebloatEngine.ps1>`. It inlines the engine (path guard, placeholder, IFEO, Blocked, ACL, service, task, firewall, ini and json settings, journal, preboot task, install and uninstall), the manifest and the hooks into `templates/app-debloat.template.ps1`, so users download one file.
 3. Modes: dry run by default (prints the plan, changes nothing), `-Apply` (exactly the printed plan, journals original state on first touch), `-Install` (admin-only state dir, logon plus 6-hourly task, applies once), `-Uninstall` (removes what it registered, replays the journal). Exactly one mode switch per run.
 4. Save as UTF-8 with BOM, target Windows PowerShell 5.1.
@@ -57,7 +59,11 @@ Steps:
 2. Screenshots of the app's own windows with `scripts/shot_windows.ps1 -Root <root> -Out <private dir>` (DPI-aware PrintWindow, no input sent). Never photograph the whole desktop. IME windows (an input method's status bar or candidates, created inside the focused process) are listed as skipped and never captured. A window hidden to the tray is listed with `visible: false`, and `counts.processes_alive` with "process(es) alive with only hidden windows" on the console separates "the app runs hidden" from "no app". A minimized window cannot paint: the index lists it with `minimized: true` and its restored size (none when `restores_maximized: true`), and it is not captured, because restoring the owner's window would be input. Apps may also start minimized because they restore their last window state. When the app's only window is minimized or hidden, pick one:
    - Stronger: open a window yourself through the app's own command line or entry point (the launch command recorded at P1, or a documented switch such as a new-window flag), then run `shot_windows.ps1` again and capture that window. When the agent itself started the running instance in this run, relaunching the entry point to show that instance's window is this pass, single-instance app or not, but only when both hold in the `launch_monitor.ps1` output of that run: its first poll (the `proc_running` lines, written before the start) shows no process of the app other than service processes (lines with a `service` field), and the window's `pid` in the `shot_windows.ps1` index is the PID the agent started (the `launched` line, or the PID `Start-Process -PassThru` returned, shown in a `proc_start` line) or a tracked descendant of it (follow `ppid` through the `proc_start` lines). A `launched` line alone does not show that the running instance is the agent's: a single-instance app hands the agent's launch to the instance the owner already had open and exits, and the line still says `launched`. Otherwise treat the instance as the owner's: when the app is single-instance, relaunching would restore the owner's window, so do not relaunch; take the weaker pass, or ask the owner to open a window.
    - Weaker: record "process up + window present (minimized)" as a `VER` entry anchored on the index line (title, class, restored size or "restores maximized"), and write in `verification.md` that the window's content was not seen. It does not pass a contract probe that needs the window's content.
-3. Run every contract probe. Keystroke probes go only into a window the agent created; verify foreground and read back committed text (see `safety.md`).
+3. Run every contract probe. Keystroke probes go only into a window the agent created; verify foreground and read back committed text (see `safety.md`). The contract probes are the gate for every unproven block:
+   - Record one `VER` entry per probe, check and action group: the set of manifest actions applied while the probe ran (`ledger.md`, Status Travels into the Plan and the Manifest). Run the defaults first, then add each `when` action that should become a default, one at a time or in small groups, so a failure names its cause.
+   - An `inferred` or `hypothesis` action becomes a default only by listing in its manifest `verifiedBy` the `VER` entries whose probes passed with it applied, after apply and after the reboot in step 4; then drop its `when`, rebuild (P5) and run the dry run again. Its evidence status stays as it was.
+   - A failed probe is a `VER` with status `negative`: the action stays behind `when` or is dropped, and no action cites that entry.
+   - `verifiedBy` holds for the version it was checked on. After an update to a new supported version, or a rebuild that changes the default set, rerun the probes and record new entries.
 4. Reboot and repeat. Then trigger the app's own repair or update path once and repeat. For an updater with a wake task, the recipe:
    - Read the wake task from the elevated bundle (`tasks\*.xml` from `scripts/elevated_readonly.ps1`): its `<Command>` and `<Arguments>`. The bundle writes credential-like values as `<redacted>`; if the arguments hold one, the trigger is not a plain wake: ask the owner instead of reconstructing it.
    - Before: the updater's own log (size and last lines), the state and start mode of its services, and a listing of the updater folder.
@@ -69,7 +75,7 @@ Steps:
 
 When elevation was not available, P6 records only what ran as the user and lists the rest under `Proposed checks` next to the handed-over command block.
 
-Exit: contract passes after reboot, no bloat process or module, no unexpected changes reverted.
+Exit: contract passes after reboot with every default applied, each `verifiedBy` id is a passing `VER` entry for that action on this version, no bloat process or module, no unexpected changes reverted.
 Artifacts: `verification.md` (private) with timestamps, counts, screenshots and probe results.
 
 ## P7 Keep Applied

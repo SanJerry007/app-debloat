@@ -2,7 +2,8 @@
 """Generate the synthetic examples under examples/ (FIXTURE class) and, optionally, fake install trees.
 
 Everything here is invented: ContosoPinyin and FabrikamDrive do not exist, CLSIDs and domains are
-made up, and every "binary" in a fake tree is a few bytes of text. Never paste a real inventory,
+made up, and every "binary" in a fake tree is a few synthetic bytes (text, or a tiny archive or DLL-shaped
+blob built here, whose sha256 the vendor edit examples pin). Never paste a real inventory,
 journal or manifest from a real machine into this file; real runs belong in the private companion.
 
 Usage:
@@ -12,8 +13,10 @@ Usage:
   python tools/make_fixtures.py --no-build           # write manifests only (no PowerShell needed)
 """
 import argparse
+import hashlib
 import json
 import os
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -26,12 +29,55 @@ EXAMPLES = REPO / "examples"
 
 
 def act(id_, type_, category, rationale, reapply=True, evidence="observed", **fields):
-    """One manifest action. evidence is the weakest ledger status behind it; anything below observed or
-    anchored must name its enabling option in `when` and stays inactive by default."""
+    """One manifest action. Without `when` it is a default: everything outside the core contract is blocked, and a
+    Keep* option named in `unless` keeps the feature. evidence is the weakest ledger status behind it; an inferred
+    or hypothesis action is a default only with `verifiedBy` (the VER entries of the P6 checks in which the core
+    contract held with it applied); without that it names its enabling option in `when` and stays inactive."""
     a = {"id": id_, "type": type_, "category": category, "rationale": rationale, "evidence": evidence,
          "reversible": True, "reapply": reapply}
     a.update(fields)
     return a
+
+
+def sha(b):
+    """The expectSha256 form of synthetic content: the vendor edit types pin the analysed original by it."""
+    return hashlib.sha256(b).hexdigest().upper()
+
+
+def asar(entries):
+    """A tiny synthetic asar archive: entries are (path, bytes, integrity) with per-file SHA256 integrity when asked.
+    Layout: uint32 4, uint32 header pickle size, then the pickle (payload size, string length, JSON, padding), then data."""
+    root, data = {"files": {}}, b""
+    for name, b, integ in entries:
+        node = root
+        for p in name.split("/")[:-1]:
+            node = node["files"].setdefault(p, {"files": {}})
+        ent = {"size": len(b), "offset": str(len(data))}
+        if integ:
+            ent["integrity"] = {"algorithm": "SHA256", "hash": hashlib.sha256(b).hexdigest(), "blockSize": 4194304,
+                                "blocks": [hashlib.sha256(b).hexdigest()]}
+        node["files"][name.split("/")[-1]] = ent
+        data += b
+    hdr = json.dumps(root, separators=(",", ":")).encode("utf-8")
+    pad = (4 - len(hdr) % 4) % 4
+    return struct.pack("<IIII", 4, 8 + len(hdr) + pad, 4 + len(hdr) + pad, len(hdr)) + hdr + b"\0" * pad + data
+
+
+# Synthetic vendor files that the vendor edit examples pin by sha256; fake_tree() writes the same bytes.
+CONTOSO_SKIN = (b'<?xml version="1.0" encoding="utf-8"?>\n<Skin Name="Default">\n'
+                b'  <Button Name="VipEntry" Visible="true" Width="48" Tip="Upgrade"/>\n'
+                b'  <Button Name="Settings" Visible="true" Width="48"/>\n</Skin>\n')
+CONTOSO_POPUP_DLL = b"MZ" + b"\0" * 62 + b"synthetic popup module, not a program" + bytes.fromhex("740fe810203040") + b"\0" * 32
+CONTOSO_PROMO_PAGE = b"<html><body>synthetic promo page</body></html>\n"
+FABRIKAM_ASAR = asar([
+    ("index.html", b'<!doctype html>\n<html><head><title>Fabrikam Drive</title></head>'
+                   b'<body><div class="promo-slot"></div><div id="files"></div></body></html>\n', True),
+    ("dist/app.css", b".files{display:grid}\n.promo-slot{min-height:90px}\n", True),
+    ("dist/main.js", b"boot({ promo: true, files: true });\n", False),
+])
+FABRIKAM_WEB_CSS = b".layout{display:flex}\r\n.vip-banner{height:64px}\r\n"
+FABRIKAM_WEB_JS = b'window.cfg={showVipBanner:!0,theme:"light"};\n'
+FABRIKAM_BANNER = b"synthetic banner image, not a picture\n"
 
 
 CONTOSO = {
@@ -79,12 +125,16 @@ CONTOSO = {
         "probe": "type pinyin in a test window launched by the skill; read the committed text back",
     },
     "options": [
-        {"name": "NoSync", "default": False, "help": "Also stop account and dictionary sync (blocks ContosoUserSync.exe)."},
-        {"name": "BlockNet", "default": False, "help": "Also firewall ContosoTool.exe (it fetches skins and cell dictionaries too)."},
+        {"name": "KeepSync", "default": False,
+         "help": "Keep account and dictionary sync across devices (ContosoUserSync.exe is not blocked). Sync is not typing, so it is blocked by default."},
+        {"name": "BlockNet", "default": False,
+         "help": "Also firewall ContosoTool.exe. Not a default: it is a core process and also fetches the cell dictionaries typing uses."},
         {"name": "RemoveSdkDlls", "default": False,
-         "help": "Replace the beacon and remote-config SDK DLLs. Promote by: a frida LoadLibrary trace showing typing works without them."},
+         "help": "Replace the beacon and remote-config SDK DLLs. Verify by: a typing probe with them replaced; list the after-apply and after-reboot VER entries in verifiedBy to make it a default."},
         {"name": "RemoveAiFolders", "default": False,
-         "help": "Replace the AI and pet component folders. Promote by: a typing probe with the folders renamed."},
+         "help": "Replace the AI and pet component folders. Verify by: a typing probe with the folders replaced; list the after-apply and after-reboot VER entries in verifiedBy to make it a default."},
+        {"name": "PatchPopupDll", "default": False,
+         "help": "Patch the jump that opens the promotion popup in biz_popup.dll (a byte patch: its signature becomes invalid). Not a default: it changes code, not only what is drawn. Verify by: a typing probe with the patch applied; list the after-apply and after-reboot VER entries in verifiedBy to make it a default."},
     ],
     "actions": [
         act("svc-repair", "service-disable", "repair", ["L-R1"], target=["ContosoPinyinSvc"], stop=True),
@@ -119,8 +169,20 @@ CONTOSO = {
             set={"AutoUpdate": "2", "EnableAdsDispatch": "0", "AiChatSwitch": "0"}, dropFromSections=["SyncMode"]),
         act("cloud-autocheck", "ini-set", "updater", ["L-R5"], path="{sharedData}\\cloud.ini", section="Update",
             key="AutoCheck", value="0", onlyWhenNotRunning=["{ver}\\ContosoCloud.exe"]),
-        act("sync", "ifeo-block", "telemetry", ["L-T2"], when="NoSync", target=["ContosoUserSync.exe"]),
+        act("sync", "ifeo-block", "telemetry", ["L-T2"], unless="KeepSync", target=["ContosoUserSync.exe"]),
         act("net", "firewall-block-program", "telemetry", ["L-T3"], when="BlockNet", target=["{ver}\\ContosoTool.exe"]),
+        # Vendor edits pin the analysed original by sha256: a new skin or DLL build is drift and FAILs until the ad
+        # sweep is re-run. The skin edit only changes what is drawn; the byte patch changes code, so it waits for a VER.
+        act("skin-vip", "xml-attr-set", "promo", ["L-P7"], target="{root}\\Skins\\default\\skin.xml",
+            match={"attr": "Name", "value": "VipEntry", "tag": "Button"}, count=1, set={"Visible": "false", "Width": "0"},
+            remove=["Tip"], expectSha256=[sha(CONTOSO_SKIN)], onlyWhenNotRunning=["{ver}\\ContosoTool.exe"]),
+        act("popup-patch", "byte-patch", "ad", ["L-A4"], evidence="hypothesis", when="PatchPopupDll",
+            evidenceNote="the jump is anchored by RVA; core independence of the popup routine is not yet probed",
+            target="{ver}\\biz_popup.dll", find="74 0F E8 10 20 30 40", replace="EB 0F E8 10 20 30 40", count=1,
+            expectSha256=[sha(CONTOSO_POPUP_DLL)], onlyWhenNotRunning=["{ver}\\ContosoTool.exe"]),
+        # A page a Chromium window navigates to: a stub file, not a folder (file:// would list a folder's contents).
+        act("promo-page", "file-stub", "ad", ["L-A5"], target=["{root}\\Components\\biz_center\\promo.html"],
+            stub="empty-html", expectSha256=[sha(CONTOSO_PROMO_PAGE)]),
     ],
 }
 
@@ -152,26 +214,25 @@ FABRIKAM = {
         "supported": {"versions": ["5.3.1"]},
     },
     "core": {
-        "files": ["{root}\\FabrikamDrive.exe", "{root}\\FabrikamDriveHost.exe", "{root}\\resources\\app.asar"],
-        "preserve": ["{appData}\\settings.json"],
+        "files": ["{root}\\FabrikamDrive.exe", "{root}\\FabrikamDriveHost.exe"],
+        # app.asar holds the core UI: it must survive, but the vendor edit types may edit it in place (asar-edit).
+        "preserve": ["{appData}\\settings.json", "{root}\\resources\\app.asar"],
         "processes": ["FabrikamDrive.exe", "FabrikamDriveHost.exe"],
         "restartable": [],
         "services": ["FabrikamDriveSyncSvc"],
         "probe": "sign in with a test account, upload and download a small file",
     },
     "options": [
-        {"name": "KeepAi", "default": False, "help": "Keep the AI assistant plugin."},
+        {"name": "KeepAi", "default": False, "help": "Keep the AI assistant: its plugin and the two settings that turn it on."},
+        {"name": "KeepBrowserExtension", "default": False,
+         "help": "Keep the bundled Fabrikam Drive browser extension. By default it is blocked by Chrome and Edge policy, and the browsers then show 'Managed by your organization'; this switch avoids that banner."},
+        {"name": "KeepOverlays", "default": False,
+         "help": "Keep the sync-status overlay identifiers. By default they are removed, because they push other apps' overlays past Explorer's limit (takes effect after Explorer restarts)."},
+        {"name": "KeepP2PSeeding", "default": False,
+         "help": "Keep inbound connections to the transfer host's peer-to-peer listener. By default they are blocked: downloads keep working, but peers can no longer pull from this PC."},
         {"name": "BlockHosts", "default": False, "help": "Also sink ad and telemetry hosts in the hosts file (discouraged: flagged by security products)."},
         {"name": "RemoveUpdaterExe", "default": False,
-         "help": "Replace FabrikamUpdate.exe with a placeholder. Promote by: start the client with the updater renamed and confirm sign-in and transfers."},
-        {"name": "BlockReporter", "default": False,
-         "help": "Firewall FabrikamReport.exe. Promote by: a Sysmon 22 capture showing it contacts only telemetry hosts."},
-        {"name": "BlockExtension", "default": False,
-         "help": "Block the bundled Fabrikam Drive browser extension by Chrome and Edge policy; the browsers then show 'Managed by your organization'."},
-        {"name": "RemoveOverlays", "default": False,
-         "help": "Remove the sync-status overlay identifiers that push other apps' overlays past Explorer's limit (takes effect after Explorer restarts)."},
-        {"name": "BlockInboundP2P", "default": False,
-         "help": "Block inbound connections to the transfer host's peer-to-peer listener. Downloads keep working; peers can no longer pull from this PC."},
+         "help": "Replace FabrikamUpdate.exe with a placeholder. Verify by: start the client with the updater replaced and confirm sign-in, upload and download; list the after-apply and after-reboot VER entries in verifiedBy to make it a default."},
     ],
     "actions": [
         act("updater-task", "task-disable", "updater", ["L-R1"], target=["\\FabrikamDrive\\FabrikamDriveUpdateTask*"]),
@@ -199,18 +260,41 @@ FABRIKAM = {
             handlerMatch="^FabrikamDrive", label="Fabrikam Drive context menu"),
         act("toast", "toast-off", "ad", ["L-A3"], target=["com.fabrikam.drive*"]),
         act("settings", "reg-set", "ad", ["L-A4"], target="HKCU\\Software\\Fabrikam\\Drive", kind="DWord",
-            values={"ShowPromotions": 0, "AiAssistantEnabled": 0}),
+            values={"ShowPromotions": 0}),
+        # The AI switch is its own action so that -KeepAi keeps it, along with the plugin and its settings entry.
+        act("ai-switch", "reg-set", "ai", ["L-A4"], unless="KeepAi", target="HKCU\\Software\\Fabrikam\\Drive",
+            kind="DWord", values={"AiAssistantEnabled": 0}),
         act("promo-banner", "json-set", "ad", ["L-A5"], path="{appData}\\settings.json", pointer="/promotions/showBanner",
             value=False, onlyWhenNotRunning=["{root}\\FabrikamDrive.exe"]),
         act("ai-entry", "json-set", "ai", ["L-A6"], unless="KeepAi", path="{appData}\\settings.json",
             pointer="/ai/assistant/enabled", value=False, onlyWhenNotRunning=["{root}\\FabrikamDrive.exe"]),
-        act("report-net", "firewall-block-program", "telemetry", ["L-T1"], evidence="inferred", when="BlockReporter",
+        # Inferred, yet a default: L-VER-012 and L-VER-013 record the P6 check (sign-in, upload, download) that passed
+        # with this rule applied, after apply and after the reboot. verifiedBy lets it run without an option; it does
+        # not raise its evidence.
+        act("report-net", "firewall-block-program", "telemetry", ["L-T1"], evidence="inferred",
+            verifiedBy=["L-VER-012", "L-VER-013"],
             evidenceNote="name and strings suggest crash and usage reports only", target=["{root}\\FabrikamReport.exe"]),
         act("ifeo", "ifeo-block", "updater", ["L-R5", "L-A1"], target=["FabrikamUpdate.exe", "FabrikamAdHelper.exe"]),
         act("promo-cache", "reg-delete-key", "promo", ["L-P2"], reapply=False, effect="reset",
             target=["HKCU\\Software\\Fabrikam\\Drive\\PromoCache"]),
         act("hosts", "hosts-block", "telemetry", ["L-T2"], reapply=False, when="BlockHosts", acknowledgeFlagging=True,
-            target=["ads.fabrikam-drive.example", "telemetry.fabrikam-drive.example"]),
+            target=["ads.fabrikam.example.com", "telemetry.fabrikam.example.com"]),
+        # Vendor edits of the UI, each pinned to the analysed original by sha256. They change only what is drawn: the
+        # promo slot is removed from the page, hidden by CSS and switched off in the bundle's own config. asar-edit
+        # appends the edited entries, rewrites their offset, size and integrity, and leaves every other entry as is.
+        act("asar-ui", "asar-edit", "ad", ["L-A7"], target="{root}\\resources\\app.asar", expectSha256=[sha(FABRIKAM_ASAR)],
+            onlyWhenNotRunning=["{root}\\FabrikamDrive.exe"],
+            edits=[{"entry": "index.html", "find": '<div class="promo-slot"></div>', "replace": "", "count": 1},
+                   {"entry": "dist/app.css", "append": ".promo-slot { display: none !important; }"},
+                   {"entry": "dist/main.js", "regex": "promo:\\s*true", "replace": "promo: false", "count": 1}]),
+        act("web-css", "file-text-append", "ad", ["L-A8"], target="{root}\\resources\\web\\main.css",
+            text=".vip-banner { display: none !important; }", expectSha256=[sha(FABRIKAM_WEB_CSS)],
+            onlyWhenNotRunning=["{root}\\FabrikamDrive.exe"]),
+        act("web-cfg", "file-text-replace", "ad", ["L-A8"], target="{root}\\resources\\web\\config.js",
+            find="showVipBanner:!0", replace="showVipBanner:!1", count=1, expectSha256=[sha(FABRIKAM_WEB_JS)],
+            onlyWhenNotRunning=["{root}\\FabrikamDrive.exe"]),
+        act("banner-image", "file-stub", "ad", ["L-A9"], target=["{root}\\resources\\web\\vip-banner.png"],
+            stub="empty-png", expectSha256=[sha(FABRIKAM_BANNER)]),
         # The widget's Run value, written back at every start: deleted value by value, re-deleted by the watch task.
         act("widget-autorun", "reg-delete-value", "promo", ["L-P3"],
             target=["HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"], names=["FabrikamDriveWidget"]),
@@ -223,13 +307,15 @@ FABRIKAM = {
             target=["HKCU\\Software\\Classes\\.*\\OpenWithProgids"], match="^FabrikamDrive\\."),
         # Overlay identifiers carry generic names with leading spaces; matchDefault picks them by their CLSID.
         # One action per registry view (add a second with "view": 32 when the 32-bit view holds them too).
-        act("overlays", "reg-delete-key", "promo", ["L-P6"], when="RemoveOverlays",
+        act("overlays", "reg-delete-key", "promo", ["L-P6"], unless="KeepOverlays",
             target=["HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\ShellIconOverlayIdentifiers"],
             matchDefault="^\\{FAB0000[1-3]-CCCC-4DDD-8EEE-FFFF00001111\\}$"),
-        act("browser-ext", "browser-ext-block", "promo", ["L-P7"], when="BlockExtension",
+        # A default with a side effect on other software (the browsers show "Managed by your organization"): the plan
+        # and README state it, and the Keep* switch avoids it.
+        act("browser-ext", "browser-ext-block", "promo", ["L-P7"], unless="KeepBrowserExtension",
             ids=["fdpaonmkbhcjgeilfdpaonmkbhcjgeil"], browsers=["chrome", "edge"], removeExternal=True),
         # An inbound block rule wins over the vendor's own allow rules; outbound transfers are not affected.
-        act("p2p-inbound", "firewall-block-program", "telemetry", ["L-T3"], when="BlockInboundP2P", direction="Inbound",
+        act("p2p-inbound", "firewall-block-program", "telemetry", ["L-T3"], unless="KeepP2PSeeding", direction="Inbound",
             target=["{root}\\FabrikamDriveHost.exe"]),
     ],
 }
@@ -322,12 +408,20 @@ def fake_tree(root: Path):
     f(c / "ProgramData" / "ContosoPinyin" / "AiCache" / "model_synthetic.bin")
     (c / "ProgramData" / "ContosoPinyin" / "cloud.ini").write_bytes(b"[Update]\r\nAutoCheck=1\r\nChannel=stable\r\n")
     f(c / "LocalAppData" / "ContosoPDF" / "pdf_viewer.exe")
+    (pf / "Skins" / "default").mkdir(parents=True, exist_ok=True)
+    (pf / "Skins" / "default" / "skin.xml").write_bytes(CONTOSO_SKIN)
+    (ver / "biz_popup.dll").write_bytes(CONTOSO_POPUP_DLL)
+    (pf / "Components" / "biz_center" / "promo.html").write_bytes(CONTOSO_PROMO_PAGE)
 
     d = root / "fabrikam"
     app = d / "Programs" / "FabrikamDrive"
     for n in ["FabrikamDrive.exe", "FabrikamDriveHost.exe", "FabrikamUpdate.exe", "ad_helper.exe", "FabrikamReport.exe"]:
         f(app / n)
-    f(app / "resources" / "app.asar")
+    (app / "resources" / "web").mkdir(parents=True, exist_ok=True)
+    (app / "resources" / "app.asar").write_bytes(FABRIKAM_ASAR)
+    (app / "resources" / "web" / "main.css").write_bytes(FABRIKAM_WEB_CSS)
+    (app / "resources" / "web" / "config.js").write_bytes(FABRIKAM_WEB_JS)
+    (app / "resources" / "web" / "vip-banner.png").write_bytes(FABRIKAM_BANNER)
     f(app / "resources" / "app-update.yml", "provider: generic\nurl: https://updates.fabrikam-drive.example/\n")
     f(app / "resources" / "build-info.json", json.dumps({"name": "fabrikam-drive", "version": "5.3.1"}))
     f(app / "resources" / "plugins" / "promo_popup.exe")

@@ -6,9 +6,11 @@ A plan has exactly five mandatory sections, in this order, each with the concret
 
 ## Rules That Apply to Every Section
 
-- **Status Decides Activation.** Each action copies the evidence status of the weakest ledger entry it relies on (`observed`, `anchored`, `inferred`, `hypothesis`). Only `observed` and `anchored` actions may be default actions. `inferred` and `hypothesis` actions ship inactive behind a named option (manifest `options[]` plus `when`), with the probe that would promote them. A hypothesis never becomes a default action, however plausible.
-- **Owner Choice Does Not Change Evidence.** When the owner chooses to pass an option at apply (for example a blanket "block all updaters"), the plan lists that action as `owner choice: <Name>` and keeps its evidence status as it was. Owner consent turns an option on; it never promotes `inferred` to `observed`.
-- **Owner Choices Become Defaults Only After a Real Test.** An option the owner tried at apply is promoted to a default (manifest `default: true`, plan row changed from `owner choice` to `default`) only after the owner ran the core test it could break (for a drive: a real upload and download; for a translator: a lookup) and the machine rebooted once with it applied. Record both as `VER` entries; until then it stays an option. A promotion does not change the evidence status.
+- **The Core Contract Decides What Stays.** Everything the core function contract (section 1) does not list is blocked by default: ads, AI add-ons, promotions, telemetry, updaters, and the app's own changes to the system (context menus, overlays, This PC entries, file and protocol associations, autostart, tray residency, browser hooks and extensions, Office add-ins, services, tasks, P2P exposure, toasts). The plan lists what is kept and why. Options are mainly Keep switches (manifest `unless`, named `Keep<Feature>`) that keep one feature; the few options that remove more (`when`) each need a reason they are not defaults.
+- **Status Decides Verification and Labels.** Each action copies the evidence status of the weakest ledger entry it relies on (`observed`, `anchored`, `inferred`, `hypothesis`). `observed` and `anchored` blocks of non-core features are defaults. An `inferred` or `hypothesis` block is a default only when its `verifiedBy` lists the `VER` entries of P6 checks in which the core contract held with it applied; until those exist it sits behind a named option (manifest `when`) with the check that would verify it. Verification never raises the status: the plan row reads `status: inferred, verified by L-VER-012, L-VER-013` (the after-apply and the after-reboot check). A hypothesis with no anchor at all is a probe first (`ledger.md`, How analysis.md and plan.md Use It).
+- **Owner Choice Does Not Change Evidence.** When the owner passes an option at apply (a Keep switch, or a `when` option such as a blanket "block all updaters"), the plan lists that action as `owner choice: <Name>` and keeps its evidence status as it was. Owner consent turns an option on or off; it never promotes `inferred` to `observed` and never stands in for `verifiedBy`.
+- **Unverified Blocks Become Defaults After a Real Test.** A `when` action the owner tried at apply becomes a default (its `when` dropped, `verifiedBy` added, plan row changed from `owner choice` to `default`) once the core test it could break (for a drive: a real upload and download; for a translator: a lookup) passed with it applied and the machine rebooted once. Record both as `VER` entries and list them in `verifiedBy`; until then it stays an option.
+- **Side Effects Are Stated, Not Avoided.** A default may change how other software behaves: a browser policy block makes the browsers show "Managed by your organization", releasing magnet ownership leaves magnet links without a handler until the owner picks one, an inbound P2P block stops seeding to peers, overlay removal shows only after Explorer restarts. Section 2 and the per-app README name each side effect and the Keep switch that avoids it.
 - **Accepted Failures Are Named.** An action that is denied for an explained reason (a security-suite veto, a protected service) carries `knownFailure {reason, ref}` in the manifest; the plan lists it with its fallback actions in section 3 and as a residual in section 5.
 - **No Unproven Promises.** Do not claim a component is "fully blocked", "never returns" or "gone" unless a ledger `VER` entry shows it after the relevant trigger. Without that, write what the action does and what is still unknown.
 - **Leaving Something Untouched Is a Valid Result.** An evidence-backed decision not to act (core dependency, shared component, no safe lever, licensing risk) is recorded as a decision with its IDs, not as a gap.
@@ -22,7 +24,8 @@ What must keep working, and therefore what must not be touched.
 Must contain:
 - **Core workflows** for THIS app, as the user experiences them (not generic): for example "upload a folder and see it in the web client", "type Chinese in a Store app", "sync a dictionary across devices". One line each, with its `L-CORE` ID.
 - **Dependencies of each workflow**: the processes, DLLs, services, tasks, network endpoints and settings it needs, with IDs and status. Mark unknown dependencies as unknown.
-- **Safe versus unsafe targets**: a table of every candidate component with verdict `target`, `keep` or `unknown`. `unknown` is treated as `keep`. Every `keep` has a one-line reason.
+- **Safe versus unsafe targets**: a table of every candidate component and system change with verdict `target`, `keep` or `unknown`. A component no core workflow needs is a `target`. `unknown` (its role in a core workflow is not mapped) is treated as `keep` until it is mapped, or until a P6 check shows the core workflows pass with it blocked; then it is a `target` with `verifiedBy`. Every `keep` has a one-line reason.
+- **Kept and why**: the features that stay (each core workflow, and each Keep switch the owner chose), one line each with the reason and IDs.
 - **Functional checks for later**: for each core workflow, the probe P6 will run (exact steps and pass condition), and which actions could break it.
 
 ```
@@ -41,17 +44,17 @@ Must contain an action table, one row per action:
 
 | Field | Content |
 |---|---|
-| ID | `A-NN`, stable; the manifest action uses the same ID |
+| ID | `A-NN`, stable, plus the manifest action `id` it is built as (for example `A-09 crash-net`); a `VER` entry's `actions` list names actions by that manifest `id` |
 | Target | exact resource: full path pattern under a resolved root, service name, task path, value path with view |
 | Lever | from `reference/levers.md` |
 | Evidence | the ledger IDs it relies on and the copied status (weakest of them) |
-| Default or option | `default` (observed or anchored only) or `option: <Name>` (inferred, hypothesis, or user choice) |
+| Default or option | `default` (non-core; observed or anchored, or `verified by <VER IDs>`), `default, keep: Keep<Feature>` (a Keep switch skips it), or `option: <Name>` (unverified inferred or hypothesis, a discouraged lever, a machine-wide name, or a block that touches a core component; say which) |
 | Why narrowest | why a smaller control would not work (for example the gate is server-pushed, so a per-binary block is needed) |
-| Shared or OS impact | why it does not touch shared runtimes, other apps, system binaries or machine-wide policy; if it does (hosts file, IFEO by bare name, browser policy), say so and make it an option |
+| Shared or OS impact | why it does not touch shared runtimes, other apps, system binaries or machine-wide policy; if it does, say so. Hosts entries, IFEO by a bare name that is not unique, and a policy key other software also reads stay options; a side effect on other software (a browser policy banner, a released magnet handler) is stated with its Keep switch |
 | Licensing | confirm it does not interfere with licensing, login, payment or entitlement checks |
 
 Rules:
-- IFEO by bare executable name, hosts entries, firewall rules for shared hosts and policy keys read by other apps are machine-wide by nature. They are options unless the name or key is proven unique to this app.
+- IFEO by bare executable name and firewall rules for shared hosts are machine-wide by nature. They are options unless the name is proven unique to this app. Hosts entries are always options (a discouraged lever, `safety.md` section 9). A policy value that names only the vendor's own item (its extension id in `ExtensionInstallBlocklist`) is a default with its side effect stated. A policy key that other software also reads, beyond naming the vendor's own item (for example a Google Chrome policy path a fork reuses), stays a `when` option with its reason.
 - Wildcards (task names, AUMIDs, paths) must be justified by an enumeration showing what they match today, and are re-resolved and re-checked at apply time.
 
 ## 3. Durability
@@ -110,8 +113,10 @@ Must contain:
 ## Checklist Before Approval
 
 - Five sections present, in order, none blank.
-- Every default action is `observed` or `anchored`; every other action sits behind a named option.
-- Every owner-choice action is marked as such with its original evidence status; any promoted to default has a core-test and a reboot `VER` entry.
+- Every non-core feature and system change found is blocked by default or kept with a reason; section 1 lists what is kept and why.
+- Every default action is `observed` or `anchored`, or lists in `verifiedBy` the `VER` entries of P6 checks that ran on this version with that action applied and in which the core contract held; every `when` option says why it is not a default.
+- Every owner-choice action is marked as such with its original evidence status; any made a default has a core-test and a reboot `VER` entry in its `verifiedBy`.
+- Every side effect on other software is named in section 2 and in the README, with its Keep switch.
 - Every `knownFailure` has a ledger reference and a fallback lever.
 - Section 5 states the security-update cost for every blocked updater of a browser engine or network-facing component.
 - Every `keep` and every untouched candidate has a reason and IDs.

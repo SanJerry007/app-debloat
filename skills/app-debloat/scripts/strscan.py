@@ -6,8 +6,10 @@ strings: built-in keyword sets for the places where apps hook into the rest of t
 extensions and native messaging hosts, Office add-ins, Explorer namespace and overlays, default-app
 keys, BitTorrent/UPnP/PCDN engines, browser debugging ports, environment kill switches, installer
 verbs, persistence keys), plus your own keywords. Each keyword is searched case-insensitively as
-UTF-8 and UTF-16LE (and GBK for non-ASCII keywords) with mmap, so a 300 MB file takes seconds to
-tens of seconds and little memory.
+UTF-8 and UTF-16LE with mmap, so a 300 MB file takes seconds to tens of seconds and little memory.
+A non-ASCII keyword is also searched as GBK and in the escaped form JavaScript and JSON bundles use
+for UI labels (each non-ASCII character as a backslash, u and four hex digits), reported as encoding
+"uescape" under the keyword as given.
 
 What it reports per file: for each keyword the hit count and a few sample strings (the printable
 string around the hit) with file offsets, and for PE files the RVA and section. Each sample and
@@ -33,11 +35,14 @@ Usage (run Python isolated, so nothing in the current folder is imported):
   python -I strscan.py <file or dir> [...] --out <private dir>\\strscan.json --summary
   python -I strscan.py <root>\\resources\\app.asar --set settings,verbs --summary
   python -I strscan.py <root> --set p2p,devtools --keyword ExampleCorp --summary
+  python -I strscan.py <root>\\resources --kw promo-ad --kw VipInfo --summary   (custom keywords only)
   python -I strscan.py --list-sets
 
 Options:
   --set LIST          comma-separated set names, or "all". Default: every set except settings.
   --keyword TEXT      an extra literal keyword (repeatable), in the set "custom".
+  --kw TEXT           custom-keyword mode (repeatable): like --keyword, but without --set only the custom
+                      keywords are scanned (from --kw, --keyword and --keywords-file), no built-in set.
   --keywords-file F   UTF-8 file, one extra keyword per line (use it for non-ASCII text such as UI
                       labels; Windows PowerShell 5.1 can mangle non-ASCII arguments).
   --samples N         sample strings kept per keyword (default 5).
@@ -71,7 +76,7 @@ import zipfile
 import zlib
 from datetime import datetime
 
-TOOL_VERSION = "1.0.0"
+TOOL_VERSION = "1.1.0"
 
 # Literal sets: every keyword is reported with its count and samples.
 LITERAL = {
@@ -140,13 +145,34 @@ MAX_HITS = 100000
 FILE_ATTRIBUTE_REPARSE_POINT = 0x400
 
 
-class Needle:
-    __slots__ = ("set", "kw", "enc", "pat", "token_rx", "width")
+CODEC = {"utf8": "utf-8", "utf16le": "utf-16-le", "gbk": "gbk", "uescape": "ascii"}
 
-    def __init__(self, set_name, kw, enc, token_rx):
+
+class Needle:
+    __slots__ = ("set", "kw", "enc", "pat", "token_rx", "width", "word")
+
+    def __init__(self, set_name, kw, enc, token_rx, word=None):
         self.set, self.kw, self.enc, self.token_rx = set_name, kw, enc, token_rx
-        self.pat = kw.encode({"utf8": "utf-8", "utf16le": "utf-16-le", "gbk": "gbk"}[enc]).lower()
+        self.pat = kw.encode(CODEC[enc]).lower()
         self.width = 2 if enc == "utf16le" else 1
+        self.word = word or kw  # the keyword as given; kw is what is searched (its escaped form for uescape)
+
+
+def u_escape(s):
+    r"""The JavaScript and JSON escaped form of a keyword: each non-ASCII character as \uXXXX (a surrogate pair
+    above U+FFFF), ASCII kept. Bundlers write UI labels this way; the search ignores case, so upper-case hex
+    digits match too."""
+    out = []
+    for ch in s:
+        o = ord(ch)
+        if o < 0x80:
+            out.append(ch)
+        elif o <= 0xFFFF:
+            out.append("\\u%04x" % o)
+        else:
+            o -= 0x10000
+            out.append("\\u%04x\\u%04x" % (0xD800 + (o >> 10), 0xDC00 + (o & 0x3FF)))
+    return "".join(out)
 
 
 def build_needles(sets, extra):
@@ -168,6 +194,8 @@ def build_needles(sets, extra):
             except UnicodeEncodeError:
                 pass
         out += [Needle("custom", kw, e, None) for e in encs]
+        if not kw.isascii():
+            out.append(Needle("custom", u_escape(kw), "uescape", None, word=kw))
     return out
 
 
@@ -257,8 +285,7 @@ def ident_bounds(buf, off, length, width):
 
 
 def decode(raw, nd):
-    codec = {"utf8": "utf-8", "utf16le": "utf-16-le", "gbk": "gbk"}[nd.enc]
-    return raw.decode(codec, "replace")
+    return raw.decode(CODEC[nd.enc], "replace")
 
 
 def find_all(buf, needles):
@@ -339,7 +366,7 @@ def scan_buffer(buf, needles, opts, pe, member, hide):
             if tok != core or unit(buf, ta - nd.width, nd.width) == 0x2F:
                 t["switch"] = True
         if count:
-            h = {"set": nd.set, "keyword": nd.kw, "encoding": nd.enc, "count": count, "samples": samples}
+            h = {"set": nd.set, "keyword": nd.word, "encoding": nd.enc, "count": count, "samples": samples}
             if member:
                 h["member"] = member
             hits.append(h)
@@ -582,7 +609,7 @@ def scan_file(path, needles, opts, hide):
 
 def summary_lines(res):
     out = [f"strscan {TOOL_VERSION}: {res['scanned']} file(s), {res['bytes'] / 1048576:.1f} MB, {res['seconds']} s, "
-           f"sets {','.join(res['params']['sets'])}" + (f", errors {len(res['errors'])}" if res["errors"] else "")]
+           f"sets {','.join(res['params']['sets']) or 'none (custom keywords only)'}" + (f", errors {len(res['errors'])}" if res["errors"] else "")]
     for f in res["files"]:
         if not f["hits"] and not f["tokens"]:
             continue
@@ -609,6 +636,7 @@ def main():
     ap.add_argument("paths", nargs="*")
     ap.add_argument("--set")
     ap.add_argument("--keyword", action="append", default=[])
+    ap.add_argument("--kw", action="append", default=[])
     ap.add_argument("--keywords-file")
     ap.add_argument("--samples", type=int, default=5)
     ap.add_argument("--max-tokens", type=int, default=150)
@@ -633,7 +661,9 @@ def main():
     if not opts.paths:
         ap.error("give at least one file or directory")
     known = list(LITERAL) + list(TOKEN)
-    if not opts.set:
+    if not opts.set and opts.kw:
+        sets = []  # --kw without --set: only the custom keywords
+    elif not opts.set:
         sets = DEFAULT_SETS
     elif opts.set.strip().lower() == "all":
         sets = known
@@ -642,7 +672,7 @@ def main():
         bad = [s for s in sets if s not in known]
         if bad:
             ap.error(f"unknown set(s) {', '.join(bad)}; known: {', '.join(known)}")
-    extra = [k for k in opts.keyword if k]
+    extra = [k for k in opts.keyword + opts.kw if k]
     if opts.keywords_file:
         with open(opts.keywords_file, encoding="utf-8-sig") as fh:
             extra += [ln.strip() for ln in fh if ln.strip()]

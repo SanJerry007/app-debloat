@@ -100,24 +100,29 @@
   },
   "options": [
     {
-      "name": "NoSync",
+      "name": "KeepSync",
       "default": false,
-      "help": "Also stop account and dictionary sync (blocks ContosoUserSync.exe)."
+      "help": "Keep account and dictionary sync across devices (ContosoUserSync.exe is not blocked). Sync is not typing, so it is blocked by default."
     },
     {
       "name": "BlockNet",
       "default": false,
-      "help": "Also firewall ContosoTool.exe (it fetches skins and cell dictionaries too)."
+      "help": "Also firewall ContosoTool.exe. Not a default: it is a core process and also fetches the cell dictionaries typing uses."
     },
     {
       "name": "RemoveSdkDlls",
       "default": false,
-      "help": "Replace the beacon and remote-config SDK DLLs. Promote by: a frida LoadLibrary trace showing typing works without them."
+      "help": "Replace the beacon and remote-config SDK DLLs. Verify by: a typing probe with them replaced; list the after-apply and after-reboot VER entries in verifiedBy to make it a default."
     },
     {
       "name": "RemoveAiFolders",
       "default": false,
-      "help": "Replace the AI and pet component folders. Promote by: a typing probe with the folders renamed."
+      "help": "Replace the AI and pet component folders. Verify by: a typing probe with the folders replaced; list the after-apply and after-reboot VER entries in verifiedBy to make it a default."
+    },
+    {
+      "name": "PatchPopupDll",
+      "default": false,
+      "help": "Patch the jump that opens the promotion popup in biz_popup.dll (a byte patch: its signature becomes invalid). Not a default: it changes code, not only what is drawn. Verify by: a typing probe with the patch applied; list the after-apply and after-reboot VER entries in verifiedBy to make it a default."
     }
   ],
   "actions": [
@@ -396,7 +401,7 @@
       "evidence": "observed",
       "reversible": true,
       "reapply": true,
-      "when": "NoSync",
+      "unless": "KeepSync",
       "target": [
         "ContosoUserSync.exe"
       ]
@@ -414,6 +419,78 @@
       "when": "BlockNet",
       "target": [
         "{ver}\\ContosoTool.exe"
+      ]
+    },
+    {
+      "id": "skin-vip",
+      "type": "xml-attr-set",
+      "category": "promo",
+      "rationale": [
+        "L-P7"
+      ],
+      "evidence": "observed",
+      "reversible": true,
+      "reapply": true,
+      "target": "{root}\\Skins\\default\\skin.xml",
+      "match": {
+        "attr": "Name",
+        "value": "VipEntry",
+        "tag": "Button"
+      },
+      "count": 1,
+      "set": {
+        "Visible": "false",
+        "Width": "0"
+      },
+      "remove": [
+        "Tip"
+      ],
+      "expectSha256": [
+        "A127D9C54B1D1E4C4CB191CB8D900F1046FD9977ED0E9572A0051B586ECE1B34"
+      ],
+      "onlyWhenNotRunning": [
+        "{ver}\\ContosoTool.exe"
+      ]
+    },
+    {
+      "id": "popup-patch",
+      "type": "byte-patch",
+      "category": "ad",
+      "rationale": [
+        "L-A4"
+      ],
+      "evidence": "hypothesis",
+      "reversible": true,
+      "reapply": true,
+      "when": "PatchPopupDll",
+      "evidenceNote": "the jump is anchored by RVA; core independence of the popup routine is not yet probed",
+      "target": "{ver}\\biz_popup.dll",
+      "find": "74 0F E8 10 20 30 40",
+      "replace": "EB 0F E8 10 20 30 40",
+      "count": 1,
+      "expectSha256": [
+        "2CC6A458142CE4BA5E8FE50B4221189F35D71422B6135EEA5444B4825A80A838"
+      ],
+      "onlyWhenNotRunning": [
+        "{ver}\\ContosoTool.exe"
+      ]
+    },
+    {
+      "id": "promo-page",
+      "type": "file-stub",
+      "category": "ad",
+      "rationale": [
+        "L-A5"
+      ],
+      "evidence": "observed",
+      "reversible": true,
+      "reapply": true,
+      "target": [
+        "{root}\\Components\\biz_center\\promo.html"
+      ],
+      "stub": "empty-html",
+      "expectSha256": [
+        "04C9F414184F24EA10655B44C7E6853D26B7547884C6E05F844E6D1C84D20115"
       ]
     }
   ]

@@ -27,14 +27,14 @@ Staging paths drift between versions (the Electron-based Quark client moved its 
 - **`app-update.yml`**: the electron-updater feed. Pointing `url` at an unreachable loopback address is the common community lever for the Electron-based Quark 3.x (below). It is a file in the install dir, so it needs the normal risk tier, and an update or repair rewrites it.
 - **Local settings**: `%APPDATA%\<app>\` JSON or LevelDB (`Local Storage\leveldb`), `Preferences`, and vendor ini. Plain JSON and ini files are set with the engine's `json-set` and `ini-set` actions while the app is closed. Look for `autoUpdate`, `autoLaunch`, `floatBall`, `takeOverBrowser`, `showInMyComputer` keys. Prefer the vendor setting when it is persisted and honored after restart.
 - **Remote config**: feature flags fetched at start (often JSON from a config host). Junk that appears without any local change is server-driven; only behavior probes and network-level blocks touch it (see `generic.md`, "Remote Config Popups").
-- **ASAR integrity**: Electron can verify `app.asar` header hashes at startup and terminate on mismatch. Windows support from Electron 30 when the `EnableEmbeddedAsarIntegrityValidation` fuse is on; usually paired with `OnlyLoadAppFromAsar`. Read the fuses with `npx @electron/fuses read --app <exe>` (read-only). Even when the fuse is off, editing `app.asar` is a binary patch for our purposes.
+- **ASAR integrity**: Electron can verify the sha256 of the `app.asar` header at startup and terminate on a mismatch. Windows support from Electron 30 when the `EnableEmbeddedAsarIntegrityValidation` fuse is on; usually paired with `OnlyLoadAppFromAsar`. The expected value sits in the exe's `INTEGRITY` resource (`ELECTRONASAR`). `scripts/ui_pin_map.py <root>\resources\app.asar --summary` reads the fuse wire and says whether the exe holds the header's sha256; `npx @electron/fuses read --app <exe>` reads the fuses too (read-only). An `asar-edit` changes the header, so with the fuse on it needs a `byte-patch` of that stored value in the exe as well (`levers.md`, lever 12).
 - **Update signature check**: electron-updater verifies Authenticode of downloaded NSIS updates against `publisherName` in `app-update.yml`. Not a lever; it means a spoofed feed will not install anything, so a dead feed is enough.
-- **Web bundles**: the UI's html and js (`app.asar`, `*.pak`, a resources folder of html pages) hold the settings keys, their defaults and the labels the owner sees. `scripts/strscan.py --set settings` over them, plus a `--keywords-file` with the UI labels, maps each key to its menu path for the Settings Map (`pipeline.md` P2 step 6). Chromium `.pak` entries compressed with brotli are scanned only when the `brotli` Python module is importable; the output counts the skipped ones. Ad and fingerprinting SDKs in the bundle show up the same way (a `--keyword` per SDK name). Reading a bundle is fine; editing it is patching.
+- **Web bundles**: the UI's html and js (`app.asar`, `*.pak`, a resources folder of html pages) hold the settings keys, their defaults and the labels the owner sees. `scripts/strscan.py --set settings` over them, plus a `--keywords-file` with the UI labels, maps each key to its menu path for the Settings Map (`pipeline.md` P2 step 6). Chromium `.pak` entries compressed with brotli are scanned only when the `brotli` Python module is importable; the output counts the skipped ones. Ad and fingerprinting SDKs in the bundle show up the same way (a `--keyword` per SDK name, or `--kw` to scan only your own keywords; non-ASCII labels are also found in their escaped JavaScript form). When an ad is drawn by the same page as core UI, a vendor edit of the bundle (CSS appended, a promo element cut, the bundle's own promo flag switched) is a lever (`levers.md`, lever 12): run `scripts/ui_pin_map.py` first, so the edit targets a file no SRI attribute, chunk hash map or asar integrity pins, or updates the pin with it.
 - **Debugging port**: an embedded Chromium can open a remote debugging port, sometimes only when a server switch allows it. Any local process (and, bound to all interfaces, the network) can then drive the UI and read its session. Detect it with `remote_debugging` on `launch_monitor.ps1` proc lines, a `DevToolsActivePort` file in the profile newer than the last run, `strscan.py --set devtools` for the switch strings, and the listener's `listen_scope`. Windows Firewall does not filter loopback, so a loopback port has no firewall lever; unless a local switch gates it, record the port and its server switch as a residual.
 
 ## Core: Do Not Touch
 
-- The main exe, all Chromium child processes, `resources\app.asar` / `*.pak`, `libcef.dll` / `ffmpeg.dll` / ICU data.
+- The main exe, all Chromium child processes, `libcef.dll` / `ffmpeg.dll` / ICU data. `resources\app.asar` and `*.pak` hold core UI: list them in `core.preserve`, so they are never replaced or locked but a vendor edit may change entries inside them.
 - The protocol handler if a core flow needs it (netdisk "open in client" from the browser).
 - The sync or transfer engine process when it is a separate exe.
 - User data dirs (`%APPDATA%\<app>`): back them up in the journal before editing any setting file inside.
@@ -49,10 +49,12 @@ Use:
 4. Outbound firewall rule by program path for the native updater exe only.
 5. Feed URL in `app-update.yml` pointed at an unreachable loopback, normal tier only, re-asserted by P7 because repairs rewrite it.
 6. `Shell Extensions\Blocked` for context menu CLSIDs; remove only the vendor namespace keys the journal recorded.
+7. Vendor edits for ads drawn by core UI: `asar-edit` on entries of `app.asar`, `file-text-append` or `file-text-replace` on loose html, css and js, `file-stub` for a page or image an ad window loads. Each pins the analysed original by sha256, so an update stops it with a drift FAIL until the sweep is redone.
 
 Avoid:
 
-- Editing `app.asar` or `*.pak` (integrity fuse, signature, and it pins you to one version).
+- Editing a `*.pak` (the engine has no pak writer) or an asar entry stored `unpacked` through `asar-edit` (edit the file in `app.asar.unpacked` instead).
+- Editing an asar while the exe pins its header, unless the same plan byte-patches the stored header sha256.
 - Firewall-blocking the main exe (kills login, sync, core content).
 - Launch flags such as `--disable-*` injected via shortcuts: the app is often started by other paths.
 - Blocking shared CDNs in hosts.
@@ -62,7 +64,7 @@ Avoid:
 
 - Tier normally "normal" for accountless or low-risk accounts; netdisk and IM accounts follow their own profile.
 - Integrity probe: rename a non-critical file in `resources` (for example a locale `.pak` the owner does not use), start, observe self-check, repair download or refusal, restore.
-- ASAR integrity fuse on: anything inside `app.asar` is off limits even in the normal tier.
+- ASAR integrity fuse on: an `asar-edit` needs the exe's stored header sha256 updated by a `byte-patch` in the same plan, which also invalidates the exe's signature; when a signature check or a self-repair then trips (the integrity probe tells), use another lever.
 
 ## Verification Probes
 

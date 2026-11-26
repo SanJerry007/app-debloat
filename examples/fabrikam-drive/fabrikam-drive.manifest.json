@@ -64,11 +64,11 @@
   "core": {
     "files": [
       "{root}\\FabrikamDrive.exe",
-      "{root}\\FabrikamDriveHost.exe",
-      "{root}\\resources\\app.asar"
+      "{root}\\FabrikamDriveHost.exe"
     ],
     "preserve": [
-      "{appData}\\settings.json"
+      "{appData}\\settings.json",
+      "{root}\\resources\\app.asar"
     ],
     "processes": [
       "FabrikamDrive.exe",
@@ -84,7 +84,22 @@
     {
       "name": "KeepAi",
       "default": false,
-      "help": "Keep the AI assistant plugin."
+      "help": "Keep the AI assistant: its plugin and the two settings that turn it on."
+    },
+    {
+      "name": "KeepBrowserExtension",
+      "default": false,
+      "help": "Keep the bundled Fabrikam Drive browser extension. By default it is blocked by Chrome and Edge policy, and the browsers then show 'Managed by your organization'; this switch avoids that banner."
+    },
+    {
+      "name": "KeepOverlays",
+      "default": false,
+      "help": "Keep the sync-status overlay identifiers. By default they are removed, because they push other apps' overlays past Explorer's limit (takes effect after Explorer restarts)."
+    },
+    {
+      "name": "KeepP2PSeeding",
+      "default": false,
+      "help": "Keep inbound connections to the transfer host's peer-to-peer listener. By default they are blocked: downloads keep working, but peers can no longer pull from this PC."
     },
     {
       "name": "BlockHosts",
@@ -94,27 +109,7 @@
     {
       "name": "RemoveUpdaterExe",
       "default": false,
-      "help": "Replace FabrikamUpdate.exe with a placeholder. Promote by: start the client with the updater renamed and confirm sign-in and transfers."
-    },
-    {
-      "name": "BlockReporter",
-      "default": false,
-      "help": "Firewall FabrikamReport.exe. Promote by: a Sysmon 22 capture showing it contacts only telemetry hosts."
-    },
-    {
-      "name": "BlockExtension",
-      "default": false,
-      "help": "Block the bundled Fabrikam Drive browser extension by Chrome and Edge policy; the browsers then show 'Managed by your organization'."
-    },
-    {
-      "name": "RemoveOverlays",
-      "default": false,
-      "help": "Remove the sync-status overlay identifiers that push other apps' overlays past Explorer's limit (takes effect after Explorer restarts)."
-    },
-    {
-      "name": "BlockInboundP2P",
-      "default": false,
-      "help": "Block inbound connections to the transfer host's peer-to-peer listener. Downloads keep working; peers can no longer pull from this PC."
+      "help": "Replace FabrikamUpdate.exe with a placeholder. Verify by: start the client with the updater replaced and confirm sign-in, upload and download; list the after-apply and after-reboot VER entries in verifiedBy to make it a default."
     }
   ],
   "actions": [
@@ -291,7 +286,23 @@
       "target": "HKCU\\Software\\Fabrikam\\Drive",
       "kind": "DWord",
       "values": {
-        "ShowPromotions": 0,
+        "ShowPromotions": 0
+      }
+    },
+    {
+      "id": "ai-switch",
+      "type": "reg-set",
+      "category": "ai",
+      "rationale": [
+        "L-A4"
+      ],
+      "evidence": "observed",
+      "reversible": true,
+      "reapply": true,
+      "unless": "KeepAi",
+      "target": "HKCU\\Software\\Fabrikam\\Drive",
+      "kind": "DWord",
+      "values": {
         "AiAssistantEnabled": 0
       }
     },
@@ -340,7 +351,10 @@
       "evidence": "inferred",
       "reversible": true,
       "reapply": true,
-      "when": "BlockReporter",
+      "verifiedBy": [
+        "L-VER-012",
+        "L-VER-013"
+      ],
       "evidenceNote": "name and strings suggest crash and usage reports only",
       "target": [
         "{root}\\FabrikamReport.exe"
@@ -390,8 +404,102 @@
       "when": "BlockHosts",
       "acknowledgeFlagging": true,
       "target": [
-        "ads.fabrikam-drive.example",
-        "telemetry.fabrikam-drive.example"
+        "ads.fabrikam.example.com",
+        "telemetry.fabrikam.example.com"
+      ]
+    },
+    {
+      "id": "asar-ui",
+      "type": "asar-edit",
+      "category": "ad",
+      "rationale": [
+        "L-A7"
+      ],
+      "evidence": "observed",
+      "reversible": true,
+      "reapply": true,
+      "target": "{root}\\resources\\app.asar",
+      "expectSha256": [
+        "396AB24904D3515A2B4B6C23AAD5FE7A7C41E85D7637B48BB1CA64E58D29BE65"
+      ],
+      "onlyWhenNotRunning": [
+        "{root}\\FabrikamDrive.exe"
+      ],
+      "edits": [
+        {
+          "entry": "index.html",
+          "find": "<div class=\"promo-slot\"></div>",
+          "replace": "",
+          "count": 1
+        },
+        {
+          "entry": "dist/app.css",
+          "append": ".promo-slot { display: none !important; }"
+        },
+        {
+          "entry": "dist/main.js",
+          "regex": "promo:\\s*true",
+          "replace": "promo: false",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "web-css",
+      "type": "file-text-append",
+      "category": "ad",
+      "rationale": [
+        "L-A8"
+      ],
+      "evidence": "observed",
+      "reversible": true,
+      "reapply": true,
+      "target": "{root}\\resources\\web\\main.css",
+      "text": ".vip-banner { display: none !important; }",
+      "expectSha256": [
+        "3B88D3AFEC309600B8811D8F9D3271ED219224353C05246BD03C846D85C05C54"
+      ],
+      "onlyWhenNotRunning": [
+        "{root}\\FabrikamDrive.exe"
+      ]
+    },
+    {
+      "id": "web-cfg",
+      "type": "file-text-replace",
+      "category": "ad",
+      "rationale": [
+        "L-A8"
+      ],
+      "evidence": "observed",
+      "reversible": true,
+      "reapply": true,
+      "target": "{root}\\resources\\web\\config.js",
+      "find": "showVipBanner:!0",
+      "replace": "showVipBanner:!1",
+      "count": 1,
+      "expectSha256": [
+        "231413D19D945FD429BC77C681EB496500BF3E11019F9D11143FC41143DB0E89"
+      ],
+      "onlyWhenNotRunning": [
+        "{root}\\FabrikamDrive.exe"
+      ]
+    },
+    {
+      "id": "banner-image",
+      "type": "file-stub",
+      "category": "ad",
+      "rationale": [
+        "L-A9"
+      ],
+      "evidence": "observed",
+      "reversible": true,
+      "reapply": true,
+      "target": [
+        "{root}\\resources\\web\\vip-banner.png"
+      ],
+      "stub": "empty-png",
+      "expectSha256": [
+        "B68915F83EA5DEC033D2A1E006185D557F60F127991E6E2BEC40FDD626761C41"
       ]
     },
     {
@@ -452,7 +560,7 @@
       "evidence": "observed",
       "reversible": true,
       "reapply": true,
-      "when": "RemoveOverlays",
+      "unless": "KeepOverlays",
       "target": [
         "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\ShellIconOverlayIdentifiers"
       ],
@@ -468,7 +576,7 @@
       "evidence": "observed",
       "reversible": true,
       "reapply": true,
-      "when": "BlockExtension",
+      "unless": "KeepBrowserExtension",
       "ids": [
         "fdpaonmkbhcjgeilfdpaonmkbhcjgeil"
       ],
@@ -488,7 +596,7 @@
       "evidence": "observed",
       "reversible": true,
       "reapply": true,
-      "when": "BlockInboundP2P",
+      "unless": "KeepP2PSeeding",
       "direction": "Inbound",
       "target": [
         "{root}\\FabrikamDriveHost.exe"

@@ -4,10 +4,11 @@ These are not optional. If a step would break one, stop and record it in the led
 
 ## 1. Legal and Terms of Service
 
-- Public outputs (this repo, any published recipe) never contain: extracted keys, decrypted vendor configs, patched binaries, bypass DLLs, vendor binaries or excerpts of them.
+- Public outputs (this repo, any published recipe) never contain: extracted keys, decrypted vendor configs, modified vendor files (patched binaries, edited stylesheets, skins, pages, scripts or archives), bypass DLLs, vendor binaries or excerpts of them.
+- Vendor edits are allowed (owner decision, 2026-11-26): to remove ads and non-core features, the built script may edit vendor UI resources (CSS, skin XML, HTML, JS, entries inside `.asar` archives) and binaries (exact byte patches, stored integrity hashes included) on the owner's machine at run time, through the engine's vendor edit types (`levers.md`, lever 12). A public repo ships only the script that makes the edit locally. Prefer edits that only change rendering over edits that change what the client sends to the vendor's servers.
 - Vendor secrets needed at run time (for example a config encryption key) are derived at run time from the user's own installed copy, used in memory, never written to disk or logs.
 - No public tool aimed at stripping one competitor's ad revenue. A recipe states it is for personal use on the user's own machine.
-- No cracking, license removal, VIP or speed-limit bypass. Out of scope, refuse.
+- No cracking, license removal, VIP or speed-limit bypass, no vendor edit that unlocks a paid feature, and no edit of a field the client sends to a payment, cashier, license or login endpoint. Out of scope, refuse.
 - Tencent-family apps (QQ, WeChat, and anything bundling their protection drivers) are `out-of-process only`: disable updaters and helper services, block helpers from outside, firewall rules. No file changes under their install roots, no injection, no memory edits. Their recipes stay in private DATA.
 - Any account-bound app: explain the ban or forced-logout risk to the owner and get explicit consent for that specific app before any in-tree change. Record the consent in the ledger.
 
@@ -53,7 +54,7 @@ These are not optional. If a step would break one, stop and record it in the led
 
 ## 7. Re-Apply Discipline
 
-- The `-Install` task re-asserts blocking actions only: gates off, placeholders, service and task disable, firewall, IFEO, Blocked. Never resets, never overwrites user settings it did not originally change, never deletes newly appearing user data.
+- The `-Install` task re-asserts blocking actions only: gates off, placeholders and stubs, service and task disable, firewall, IFEO, Blocked, and vendor edits over an analysed original. Never resets, never overwrites user settings it did not originally change, never deletes newly appearing user data, never edits a vendor file whose sha256 it does not know.
 - Install the task only after P6 passes.
 - Original state is captured on first touch only; later runs never overwrite the journal's originals.
 - The installed script lives in an admin-only state directory under `%ProgramData%`. The task never downloads code. `elevated_readonly.ps1 -Key` creates that directory with the same permissions (refusing a reparse point there) and writes only `elevated-tasks.json` into it.
@@ -67,9 +68,13 @@ These are not optional. If a step would break one, stop and record it in the led
 - Toggle tests are journaled: run them through the built script or record the backup path in the ledger, so the change can be undone.
 - A read-only run also skips probes that change state (integrity probe, deleting a file to trigger repair, toggle tests). Their vectors stay unproven in the ledger.
 
-## 9. Evidence and Defaults
+## 9. Core Contract, Evidence and Defaults
 
-- Default actions only for `observed` or `anchored` evidence (`ledger.md`). `inferred` and `hypothesis` actions ship inactive behind named options.
+- Everything outside the core function contract is blocked by default, the app's own changes to the system included; options are mainly Keep switches that keep one feature, and the few `when` options that remove more are unverified blocks (next item) and the never-default blocks below, each with its reason (`plan-template.md`, Rules That Apply to Every Section). That rule widens what a default blocks. It does not loosen any rule in this file: dry run by default, a journal and undo for every change, the least invasive lever, vendor edits only from a sha256-pinned original and never published, and the refusals in `SKILL.md` all stay.
+- Evidence decides how an action is verified and labeled (`ledger.md`). An `inferred` or `hypothesis` action is a default only when its `verifiedBy` lists `VER` entries of P6 checks in which the core contract held with it applied; otherwise it ships inactive behind a named option. Never cite a check that did not run, ran without that action applied, ran on another version, or failed.
+- However non-core the target is, some changes stay forbidden: writing or deleting anything in `core.files`, stopping or IFEO-blocking `core.processes` (a `restartable` one may be stopped to unload a DLL), disabling `core.services`, writing `UserChoice`, a vendor edit that unlocks a paid feature, a vendor edit of a file whose sha256 is not an analysed original, and disabling antivirus. Others are never defaults, only `when` options with their reason: hosts edits (discouraged, `acknowledgeFlagging`), IFEO on an image name that is not unique to the app, blocks of hosts or CDNs that other software or the core uses, deleting vendor bytes without a kept copy, a firewall rule on a core exe, a policy key that other software also reads, beyond naming the vendor's own item (for example a Google Chrome policy path a fork reuses), and a block a contract probe failed with. Network-level blocks (router, DNS filter, proxy) stay outside the script.
+- Vendor edits follow the same default, `verifiedBy` and `when` rules as every other action. Prefer edits that only change rendering; an edit that changes what the client sends to the vendor's servers (an ad-request or telemetry parameter, never a field sent to a payment, cashier, license or login endpoint), or a byte patch of code, is the last choice, and the plan says why no rendering edit reaches the feature and, for an account-bound app, states the ban risk. Before an edit, `ui_pin_map.py` shows which files a hash pins; an edit either targets an unpinned file or updates the pin in the same plan.
+- A default may have a side effect on other software (a browser showing "Managed by your organization", magnet links left without a handler, seeding to peers stopped). It is allowed, and it is stated in the plan and the per-app README with the Keep switch that avoids it.
 - No plan or report claims complete blocking without a `VER` entry behind it. Leaving a component untouched for an evidenced reason is a valid outcome.
 - A failure is never ignored or hidden. One that is understood and accepted (a security-suite veto, a protected service) becomes a manifest `knownFailure {reason, ref}`: logged as WARN with its reason on every run (or as an INFO asking to remove it when it covered nothing that run), so a new failure still shows as a failure. Every `knownFailure` points at a ledger entry with the evidence.
 
@@ -79,7 +84,7 @@ These are not optional. If a step would break one, stop and record it in the led
 |---|---|---|
 | TOOL | skill, pipeline, levers, engine, templates, generic profiles, public recipes without key material | public repo |
 | FIXTURE | inventory and manifest samples | public, synthetic only, generated by `tools/make_fixtures.py` |
-| DATA | real inventories, Procmon and Sysmon logs, ledgers, plans, journals, original-state snapshots, verification records, anything derived from vendor binaries, Tencent-family recipes | private companion repo |
+| DATA | real inventories, Procmon and Sysmon logs, ledgers, plans, journals, original-state snapshots, verification records, anything derived from vendor binaries (including `ui_pin_map.py` output and copies of vendor files), Tencent-family recipes | private companion repo |
 
 - Tokens seen in command lines never land in DATA. Helpers often carry the account session on their command line (for example `-sessiontoken <value>` or `?access_token=<value>`). `launch_monitor.ps1`, `inventory.ps1` and `elevated_readonly.ps1` write such values as `<redacted>` and keep the switch names (names containing token, stoken, bduss, session, password, passwd, secret, cookie or auth, and names that are `sid` or end in `_sid`, `-sid` or `.sid`); that rule works on names, so a bare token with no switch name gets through. Never paste a raw command line from Process Explorer, Procmon, Sysmon or `Get-CimInstance Win32_Process` into the ledger, a note or a tool call; redact the value first. If one already landed, overwrite it before the companion is committed; if it was committed, tell the owner, because signing out of the app is what invalidates a session token.
 - Never copy a third-party database or log into DATA: security-suite quarantine or event databases, AV logs, other apps' SQLite stores, browser history, Windows event log exports. Read them in place and write a summary of the relevant lines (timestamp, rule or event name, the target path) into the ledger, with where the source lives. A copy carries other apps' and the owner's private data the run does not need.

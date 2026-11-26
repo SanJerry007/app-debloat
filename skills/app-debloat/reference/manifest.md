@@ -30,7 +30,7 @@ built script lists such options under `Unused Options` instead of `Options Not S
 | `allowedRoots` | extra folders the engine may change (tokens allowed); each is refused if it is, or contains, a system location |
 | `version` | fingerprint sources and the list of supported (inspected) versions |
 | `core` | the core-function contract |
-| `options` | `[{name, default, help}]`, become switches; actions opt in with `when` / `unless`. An option that enables an `inferred` or `hypothesis` action must default to false; its `help` names the probe that would promote the action |
+| `options` | `[{name, default, help}]`, become switches. Most are Keep switches named in `unless`: passing `-Keep<Feature>` skips the default blocks that remove that feature. A `when` option enables a block that is not a default (see Defaults and Options). An option that enables an unverified `inferred` or `hypothesis` action must default to false; its `help` names the P6 check that would verify the action |
 | `checkLoadedExempt` | optional process names (wildcards allowed, `.exe` optional, not only wildcards) that the loaded-module check skips when they cannot be inspected; same meaning as `-IgnoreUninspectable`, and the one the watch task uses (see Loaded-Module Check) |
 | `actions` | ordered list; executed in this order |
 
@@ -110,9 +110,11 @@ function works).
 
 **core.preserve versus core.files.** A file in `core.files` is untouchable: no action, hook or edit may change it.
 A file in `core.preserve` may not be replaced, deleted, locked or put behind a placeholder, and neither may a folder
-that contains it, but its content may be edited in place by `ini-set`, `json-set`, `preboot-file-edit` and by a
-hook that calls `Assert-AdPathSafe <path> -EditInPlace`. Use it for the config file the app needs at start and
-that also holds the ad or AI switch (`{userData}\config.ini`, a Chromium `Preferences` file):
+that contains it, but its content may be edited in place by `ini-set`, `json-set`, `preboot-file-edit`, the vendor
+edit types (see Vendor Edits) and by a hook that calls `Assert-AdPathSafe <path> -EditInPlace`. Use it for the
+config file the app needs at start and that also holds the ad or AI switch (`{userData}\config.ini`, a Chromium
+`Preferences` file), and for an `app.asar` that holds core UI and an ad slot (`file-stub` replaces a whole file and
+is refused on it):
 
 ```json
 "core": { "files": ["{root}\\ExampleApp.exe"], "preserve": ["{userData}\\config.ini"] }
@@ -127,39 +129,78 @@ Common fields: `id`, `type`, `category` (`ad`, `ai`, `telemetry`, `updater`, `re
 (ledger item ids, required), `evidence` (required, see below), `evidenceNote` (what is unproven), `reversible`
 (default true; false items are left alone by `-Uninstall`), `reapply` (true only for blocking actions: the watch
 task re-confirms them), `effect` (`block` default, or `reset`; `reset` with `reapply: true` is rejected), `when` /
-`unless` (option name), `backup` (placeholder types only, default true; see the table), `knownFailure`
-(`{reason, ref}` for the whole action, or `{reason, ref, targets}` for some of its items, see Known Failures).
+`unless` (option name), `verifiedBy` (ledger ids of P6 checks, see below), `backup` (placeholder types only,
+default true; see the table), `knownFailure` (`{reason, ref}` for the whole action, or `{reason, ref, targets}` for
+some of its items, see Known Failures).
+
+**Defaults and Options.** The manifest encodes the skill's rule: everything outside `core` is blocked by default,
+the app's changes to the system included (`PHILOSOPHY.md`, Keep Only the Core). An action without `when` is a
+default.
+
+- `unless: Keep<Feature>`: the action is a default, and passing `-Keep<Feature>` skips it, which keeps that feature.
+  Name these options `Keep...` and write in `help` what is kept and, when the block has a side effect on other
+  software (a browser showing "Managed by your organization", magnet links left without a handler), what the
+  switch avoids. One Keep switch may cover several actions (the plugin and its menu entry).
+- `when: <Name>`: the action runs only when `-<Name>` is passed. It is for blocks that are not defaults: an
+  unverified `inferred` or `hypothesis` action, a discouraged lever (`hosts-block`), a machine-wide name that is
+  not proven unique to the app, a policy key that other software also reads beyond naming the vendor's own item,
+  and a block that touches a core component (a firewall rule on a core exe that also fetches what the core needs).
+  Its `help` says why it is not a default.
 
 **evidence** is the weakest ledger status among the action's `rationale` entries, copied verbatim
-(`reference/ledger.md`): `observed`, `anchored`, `inferred` or `hypothesis`.
+(`reference/ledger.md`): `observed`, `anchored`, `inferred` or `hypothesis`. It decides how the action is verified
+and how it is labeled, not whether a non-core block is a default.
 
-- `observed` and `anchored` actions are active by default.
-- `inferred` and `hypothesis` actions are INACTIVE by default. They must name their enabling option in `when`
-  (that option must default to false, and `unless` is not allowed on them). They run only when the user passes that
-  switch; `-Install` saves it, so `-Auto` keeps re-applying an action the user enabled.
+- `observed` and `anchored` actions are active unless `when` gates them.
+- `inferred` and `hypothesis` actions are active only with `verifiedBy`: a non-empty list of ledger ids of `VER`
+  entries (`L-VER-NNN`) that record P6 checks in which the core contract held with this action applied, one after
+  apply and one after the reboot (`pipeline-apply.md`, P6). With it they follow the rules of an observed action (`unless` and `when` allowed).
+  Without it they are INACTIVE: they must name their enabling option in `when` (that option must default to false,
+  and `unless` is not allowed on them). They run only when the user passes that switch; `-Install` saves it, so
+  `-Auto` keeps re-applying an action the user enabled.
+- `verifiedBy` never raises `evidence`: the plan line reads `evidence inferred, verified by L-VER-012, L-VER-013`. Observed
+  and anchored actions may carry it too. The engine checks only the id form (`L-VER-` and three or more digits);
+  that each id is a `VER` entry whose check passed with this action applied, on this version, is the plan's job
+  (`plan-template.md`, Checklist Before Approval).
+
+```json
+{ "id": "report-net", "type": "firewall-block-program", "category": "telemetry", "rationale": ["L-T1"],
+  "evidence": "inferred", "verifiedBy": ["L-VER-012", "L-VER-013"], "reapply": true,
+  "evidenceNote": "name and strings suggest crash and usage reports only", "target": ["{root}\\FabrikamReport.exe"] }
+```
+
 - Every plan (dry run, `-Apply`, `-Install`, `-Auto`) prints the inactive actions after the numbered changes:
 
 ```
 [INACTIVE] [updater-exe] file-placeholder-dir, updater: evidence is hypothesis (client tolerance of a missing updater is untested). Enable with -RemoveUpdaterExe
 ```
 
-  and each planned item shows its status (`file-placeholder-dir, updater, evidence observed, reapply`).
+  and each planned item shows its status (`file-placeholder-dir, updater, evidence observed, reapply`, or
+  `firewall-block-program, telemetry, evidence inferred, verified by L-VER-012, L-VER-013, reapply`).
 - Every plan except `-Auto` then prints an `Options Not Selected` section (options that gate no action are listed
-  apart, under `Unused Options`, as `unused option -X`): each option that was not passed, the
-  action ids it would enable (`when`) or skip (`unless`), their evidence (with `evidenceNote` for inferred and
-  hypothesis), and the option's help. An option-gated action is therefore visible even when its evidence is
-  observed:
+  apart, under `Unused Options`, as `unused option -X`): each option that was not passed, what a Keep switch would
+  keep (the default actions its `unless` skips) or what a `when` option would enable, their evidence (with
+  `evidenceNote` for inferred and hypothesis, and `verifiedBy`), and the option's help. The dry run therefore tells
+  the owner what each opt-out keeps, and an option-gated action is visible even when its evidence is observed:
 
 ```
-Options Not Selected: 2 (pass the switch to select it)
-  -BlockNet: enables net (observed)
-      Also firewall ContosoTool.exe (it fetches skins and cell dictionaries too).
-  -KeepAi: skips ai-plugin (observed), ai-entry (observed)
-      Keep the AI assistant plugin.
+Options Not Selected: 6 (pass the switch to select it)
+  -KeepAi: keeps what these default blocks remove: ai-plugin (observed), ai-switch (observed), ai-entry (observed)
+      Keep the AI assistant: its plugin and the two settings that turn it on.
+  -KeepBrowserExtension: keeps what these default blocks remove: browser-ext (observed)
+      Keep the bundled Fabrikam Drive browser extension. By default it is blocked by Chrome and Edge policy, and the
+      browsers then show 'Managed by your organization'; this switch avoids that banner.
+  -BlockHosts: enables hosts (observed)
+      Also sink ad and telemetry hosts in the hosts file (discouraged: flagged by security products).
+  -RemoveUpdaterExe: enables updater-exe (hypothesis: client tolerance of a missing updater is untested)
+      Replace FabrikamUpdate.exe with a placeholder. Verify by: start the client with the updater replaced and
+      confirm sign-in, upload and download; list the after-apply and after-reboot VER entries in verifiedBy to
+      make it a default.
 ```
 
-- `New-AppScript` appends the same list to the option's help text (`Enables: id (evidence), ...`, `Skips: ...`),
-  so `Get-Help .\<Prefix>Debloat.ps1 -Parameter <Option>` shows it.
+  (From `examples/fabrikam-drive`: four of its six options, help lines wrapped here.)
+- `New-AppScript` appends the same list to the option's help text (`Enables: id (evidence), ...`, `Keeps what these
+  default blocks remove: ...`), so `Get-Help .\<Prefix>Debloat.ps1 -Parameter <Option>` shows it.
 
 Every undo first compares the current state with the state the tool wrote (the journal's `after`). It restores the
 original only when they are equal, reports SKIP when the original is already back, GONE when the object no longer
@@ -180,7 +221,13 @@ exists, and CONFLICT (left untouched) for anything else.
 | `shellext-block` | `clsids[]`, `handlerMatch`, `handlerParents[]`, `removeClsid`, `label` | `Shell Extensions\Blocked` values, deletes the CLSID keys and matching ContextMenuHandlers (HKLM and HKCU, 64-bit and WOW6432Node). A handler key whose name or default value is the CLSID with a trailing `-` (the vendor's own off switch) counts as the same CLSID | removes Blocked values, imports deleted keys |
 | `toast-off` | `target[]` AppUserModelIDs (wildcards match existing) | `Notifications\Settings\<id>` `Enabled=0` | restores |
 | `firewall-block-program` | `target[]` program paths, `direction` (`Outbound` default, or `Inbound`) | rule `AppDebloat <id> <action> <exe> <hash>` in group `AppDebloat-<id>`. `Inbound` blocks a listener (a P2P or upload engine) while the program keeps its own outbound connections; a block rule wins over the vendor's allow rules, and loopback traffic is not filtered. The direction is journaled; when a rebuilt manifest changes it, the plan replaces the tool's own rule (its group) and prints a WARN for a same-named rule in another group, which is left as is. When a target program is gone but its rule still exists (a literal target, or a journaled program a glob target still names), the SKIP line says `rule <name> still present; -Uninstall removes it, or drop the target and rebuild`; the rule is never removed by a plan | removes that rule only if its group, program and (when journaled) direction are still the recorded ones |
-| `hosts-block` | `target[]` domains, `acknowledgeFlagging` | discouraged, always printed as WARN; skipped unless acknowledged; refuses Microsoft domains | removes exactly the lines it added; the rest of the file is kept byte for byte |
+| `hosts-block` | `target[]` host names, `acknowledgeFlagging` | discouraged, always printed as WARN; skipped unless acknowledged. One block per action between `# AppDebloat:<app>:<action> begin` and `end` with `0.0.0.0 <name>` and `:: <name>`, written through a temp file; a name the owner already maps outside the tool's lines is a WARN and left out; a changed name list replaces the tool's own block in place; the lines an engine before 1.7 wrote for these names (`0.0.0.0 <name> # AppDebloat:<app>`, found in the file, since 1.6 journaled only the lines of its last run) go when the block is written. Refuses wildcards, IP addresses, names without a domain and shared domains (Microsoft, Windows Update, Google, Apple, Cloudflare, Akamai, certificate status hosts, CDN suffixes), at build time too; a brand word counts only as the start of the registrable domain (`googlesyndication.com`, `akamaized.net`, `microsoft.com.cn`), so a vendor name such as `applet.vendor.example.com` passes. Clears the DNS client cache after apply and undo | removes exactly the block it wrote and the newline it added before it, so the file is byte for byte what it was; when the journal names a block that is not in the file (a write that failed after its journal line, or the earlier version of a changed list), the tool's block between the same markers goes while it holds only `0.0.0.0 <name>` and `:: <name>` lines; every line ending in `# AppDebloat:<app>` (engine 1.6) goes too; a block between the markers that holds any other line is a CONFLICT |
+| `file-stub` | `target[]` (`*` and `?` allowed), `stub` (`empty-html`, `empty-png`, `empty`), `expectSha256[]` (optional), `createIfMissing`, `backup`, `stopHosts[]` | replaces a file with fixed inert content, read-only, after a hash-checked backup; for a page or image a Chromium window loads (a folder there shows as a listing). Takes over a folder placeholder that `file-placeholder-dir` journaled at the same path (same `fs:` key, first original kept). A vendor-restored build is kept as `backup\<key16>.<sha8>.bin` with a WARN before it is stubbed again; with `expectSha256`, a build that is not listed is drift (FAIL). A stub deleted since it was placed is re-created | while the file is still the stub: restores the original from the backup, else lists it for reinstall; a vendor original back is a SKIP, anything else a CONFLICT |
+| `file-text-append` | `target` (one file), `text`, `comment` (`css`, `js`, `html`; default from the extension), `expectSha256[]`, `encoding`, `onlyWhenNotRunning[]` | appends `text` between `/* AppDebloat:<app>:<action> begin */` and `end */` (`<!-- ... -->` for html), in the file's newline style (see Vendor Edits) | restores the bytes before the edit from `backup\` while the file is exactly what the tool wrote |
+| `xml-attr-set` | `target`, `match {attr, value, tag}` (`tag` optional), `count` (default 1), `set {attr: value}`, `remove[]`, `expectSha256[]`, `encoding`, `onlyWhenNotRunning[]` | in each start tag whose attribute `match.attr` (any case) holds `match.value` exactly, sets values between the existing quotes or adds `name="value"` after the last attribute, and cuts removed attributes; refused unless exactly `count` tags match. Comments, CDATA and declarations are skipped; a start tag that is not well-formed XML is a FAIL | same |
+| `file-text-replace` | `target`, exactly one of `find` (literal) or `regex`, `replace` (text; `$1` groups with `regex`), `count` (default 1), `expectSha256[]`, `encoding`, `onlyWhenNotRunning[]` | replaces every match, refused unless there are exactly `count` | same |
+| `asar-edit` | `target` (the `.asar`), `edits[]` of `{entry, find or regex, replace, count}` or `{entry, append, comment}`, `expectSha256[]` (the whole archive), `onlyWhenNotRunning[]` | edits entries inside the archive: the new entry bytes are appended to the data, only their `offset`, `size` and `integrity` (hash and blocks) change in the header, every other entry and the `.asar.unpacked` folder stay byte for byte; refuses `unpacked`, folder and link entries. The plan prints the header sha256 before and after, for an exe that pins it | same (the whole archive comes back) |
+| `byte-patch` | `target`, `find` and `replace` (hex byte strings of equal length), `count` (default 1), `expectSha256[]`, `onlyWhenNotRunning[]` | replaces each occurrence of the exact pattern; refused unless there are exactly `count`, counting overlapping occurrences, and refused when two occurrences overlap (lengthen `find`). On a PE file the plan says the Authenticode signature becomes invalid | same |
 | `preboot-file-edit` | `target[]` INI glob, `section`, `set{}`, `dropFromSections[]` | for settings the app keeps in shared memory and flushes back on exit: registers a one-shot SYSTEM startup task that edits the file before logon and deletes itself after success | cancels a pending edit (if the task still runs the recorded script), or schedules a restore before next logon for each file whose values are still exactly the written ones |
 | `ini-set` | `path` (tokens, globs), `section`, `key`, `value` (string or number; `null` removes the key), `encoding`, `onlyWhenNotRunning[]` | for an INI the app reads at start: sets (or adds, or removes) one key, via a temp file and `Replace`; journals the original value and whether the section existed. Deferred with WARN while an `onlyWhenNotRunning` exe runs | only while the key still has the written value: puts the original back (or removes the key, and the section if the tool created it) |
 | `json-set` | `path` (tokens, globs), `pointer` (JSON pointer, `/a/b~1c`), `value` (any JSON), `onlyWhenNotRunning[]` | replaces exactly the value at the pointer, or adds the missing member (and missing parent objects) at the start of the deepest existing object; the rest of the file is kept byte for byte. Deferred with WARN while an `onlyWhenNotRunning` exe runs | only while the value still equals what the tool wrote: puts the original text back, or removes the member it added |
@@ -189,7 +236,7 @@ exists, and CONFLICT (left untouched) for anything else.
 **Placeholders That Disappear.** A cleaner, an updater or the user may delete a placeholder folder or file. A glob
 target resolves only against items that exist, and without `createIfMissing` a missing literal target plans
 nothing, so such a block would lapse with `0 change(s), 0 failure(s)` and no other sign. The plan therefore also
-reads the active journal entries of the action: every `file2dir` or `dir2file` entry whose path is now missing is
+reads the active journal entries of the action: every `file2dir`, `dir2file` or `stub` (`file-stub`) entry whose path is now missing is
 planned again (`Re-create placeholder directory (deleted since it was placed): <path>`) in every mode, with the kind
 taken from the entry's after-state and the same `fs:` key, so the journal keeps its first original (an identical
 after-state adds no line) and the re-create counts as a change in `history.log`. It is re-created only when its
@@ -263,7 +310,8 @@ by `path` and `name` (or `TaskPath` and `TaskName`, or `full_path`). The date is
 A file that cannot be read is reported on the same line. `-Uninstall` deletes it with the other state files.
 
 Technique choice, least flagged first: placeholder and ACL, then service disable, then task disable, then a
-per-program firewall rule, then IFEO, and hosts last. Security products remove IFEO keys and flag hosts edits, so
+per-program firewall rule, then IFEO, and hosts last; vendor edits come when no block from outside reaches the
+feature, rendering edits before logic edits. Security products remove IFEO keys and flag hosts edits, so
 P6 re-reads them after a delay and after a reboot.
 
 INI edits (`ini-set`, `preboot-file-edit`) keep the BOM and encoding and are written via a temp file and
@@ -356,14 +404,122 @@ the owner's HKCU entries off), else HKLM; when both have entries, it prints a WA
 which are not blocked. Each id goes under the lowest number no value of that list uses, so the owner's own policy
 entries are never overwritten, and an id that list already holds is a SKIP. Right before the write it checks that the number is
 still free, and defers with a WARN (nothing journaled) when it is not. While any policy value exists the browser
-shows "Managed by your organization"; every plan prints that as an INFO line, so write it into the option's help.
+shows "Managed by your organization"; every plan prints that as an INFO line. The block is a default all the same
+(a vendor extension is a hook into other software): state the banner in the plan, the README and the help of the
+Keep switch that skips the action.
 `-Uninstall` removes only the value the tool wrote while it still holds the id, then each key the tool created
 (recorded as `created` in the journal), deepest first, while it is empty.
 
 ```json
 { "id": "browser-ext", "type": "browser-ext-block", "category": "promo", "rationale": ["L-P7"], "evidence": "observed",
-  "when": "BlockExtension", "ids": ["fdpaonmkbhcjgeilfdpaonmkbhcjgeil"], "browsers": ["chrome", "edge"],
+  "unless": "KeepBrowserExtension", "ids": ["fdpaonmkbhcjgeilfdpaonmkbhcjgeil"], "browsers": ["chrome", "edge"],
   "removeExternal": true, "reapply": true }
+```
+
+## Vendor Edits
+
+`file-text-append`, `xml-attr-set`, `file-text-replace`, `asar-edit` and `byte-patch` edit a vendor file in place, on
+the owner's machine at run time (owner decision 2026-11-26; `levers.md`, lever 12). They never unlock a paid
+feature, and the edited files never leave the machine. One action edits one literal `target` (tokens allowed, no
+wildcards); several actions may edit the same file. They follow the same default, `verifiedBy` and `when` rules as
+every other action, and `-EditInPlace` path rules: allowed on `core.preserve`, refused on `core.files` and under
+`riskTier: out-of-process-only` inside the install root.
+
+**The Sha256 Guard.** `expectSha256` lists the sha256 of every analysed original of the target (64 hex characters
+each; case does not matter). The plan reads the file and walks the journal from its sha256: each active `vedit:` entry
+of that file is found by its after-state and leads to the state under it. The action is SKIP when it is in that chain with
+the same type and edit (already applied), planned when the file is an analysed original, planned on top when the file
+is the tool's own write over an analysed original (another action's edit), and otherwise a FAIL that writes nothing.
+An action in the chain whose journal line holds another type or edit (a rebuilt manifest changed it under the same
+id) is planned again from the bytes under its old write (from `backup\`, hash-checked) when it is the newest edit of
+the file, and is a FAIL ("edit <id> changed since it was applied and <head> sits on top; run -Uninstall, then
+-Apply") when another edit of the tool sits on it. The target is normalized first, so `{root}\a\b`, `{root}/a/b` and
+`{ver}\b` name one file and one chain:
+
+```
+[FAIL] web-css: drift: C:\...\resources\web\main.css sha256 4f0c2a91 is neither the analysed original (expectSha256) nor the tool's last write over one; nothing was written. Re-run the ad sweep on this build and update expectSha256
+```
+
+A planned edit must apply exactly: a literal, regex, matched tag or byte pattern found more or fewer times than
+`count`, a missing asar entry or an undecodable file is a FAIL with the reason. An edit that would change no byte is
+a SKIP.
+
+**Apply.** Right before the write the file is read and checked again, so an action that builds on an earlier action
+of the same run uses that write as its base. The new bytes are computed in memory; the bytes before the edit are
+kept as `backup\vedit-<sha16>.bin` (one copy per content, read back to check the hash); the journal line under the key
+`vedit:<path>|<action>` records `original {sha256, size, backup}`, `data.base {sha256, backup}` (the state this edit
+starts from) and `after {sha256}`; then the file is written through `<file>.adtmp` and `[IO.File]::Replace`, keeping
+its ACL and read-only attribute. `onlyWhenNotRunning` defers the edit with a WARN at plan time and again before the
+write. The tool's own deny entries above the file are lifted for the write, as for placeholders.
+
+**Text Files.** A BOM decides the encoding (UTF-8, UTF-16LE, UTF-16BE); without one, `encoding` (`utf-8`, `utf-16le`,
+or a code page name or number such as `gbk` or `936`), else strict UTF-8, else Latin-1, which keeps every byte but
+accepts only ASCII in the added text. The text must encode back to exactly the bytes it came from, or the action
+FAILs and asks for `encoding`; so an edit never changes a byte outside its match. Appended blocks use the file's
+newline style (CRLF when the file has any), and a file without a final newline gets one before the block.
+
+**xml-attr-set.** A text-level edit of the matched start tags only, never a re-serialization. Attribute names match
+in any case and keep their spelling; `match.value` is compared exactly as written in the file (entities not decoded);
+a set value is written between the attribute's own quotes, with `&`, `<` and that quote escaped.
+
+**asar-edit.** The archive is `uint32 4`, `uint32 H` (the header pickle's size), the header pickle (`uint32` payload
+size, `uint32` string length, the JSON header, zero padding to 4 bytes), then the data; header offsets count from
+`8 + H`. Each edited entry's new bytes are appended after the data, and only its `offset`, `size` and, when present,
+`integrity` (`hash` of the whole entry and `blocks` per `blockSize`, SHA256 as `@electron/asar` writes them) change in
+the header; every other entry keeps its bytes and offset, and the `.asar.unpacked` folder is not touched. Entries
+stored `unpacked` are refused (edit that file with `file-text-replace`), and so are folders and links. `expectSha256`
+pins the whole archive. Electron can also pin the archive from the exe: with the fuse
+`EnableEmbeddedAsarIntegrityValidation` on, the exe compares the sha256 of the header JSON with a value in its
+`INTEGRITY` resource (`ELECTRONASAR`) at start. The plan line prints that header sha256 before and after the edit;
+`scripts/ui_pin_map.py` reports the fuses and whether the exe holds the value, and a `byte-patch` of the exe from the
+old 64-hex value to the new one updates the pin (the exe's signature then becomes invalid).
+
+**byte-patch.** Exact bytes, no wildcards: `find` and `replace` are hex strings of equal length (spaces, commas or
+dashes between bytes allowed). Every occurrence counts, overlapping ones too, and two occurrences that overlap refuse
+the patch: lengthen `find` until each site matches once. On a PE file the plan prints that the Authenticode signature becomes invalid; a loader
+that checks signatures then refuses the file, so the integrity probe (P0) decides whether the patch can hold.
+
+**Undo.** Newest edit first: while the file is exactly the action's after-state, the bytes before the edit come back
+from `backup\` (OK, byte for byte; after the last edit of a file it is the analysed original). A file that holds
+an analysed original or the state under the edit is a SKIP, a missing file is GONE, a running owner exe a WARN, and
+any other content a CONFLICT that is left alone. An older edit that sits under a newer one of the tool waits for a
+later pass of the same `-Uninstall`, so the order the edits were journaled in does not matter.
+
+**Reapply.** With `reapply`, the watch task edits the file again when an update or repair put an analysed original
+back; a build that is not listed is drift, so `-Auto` reports it in `history.log` and leaves the file alone.
+
+```json
+{ "id": "web-css", "type": "file-text-append", "category": "ad", "rationale": ["L-A8"], "evidence": "observed",
+  "target": "{root}\\resources\\web\\main.css", "text": ".vip-banner { display: none !important; }",
+  "expectSha256": ["<sha256 of the analysed main.css>"], "onlyWhenNotRunning": ["{root}\\ExampleApp.exe"], "reapply": true }
+{ "id": "skin-vip", "type": "xml-attr-set", "category": "promo", "rationale": ["L-P7"], "evidence": "observed",
+  "target": "{root}\\Skins\\default\\skin.xml", "match": { "attr": "Name", "value": "VipEntry", "tag": "Button" },
+  "count": 1, "set": { "Visible": "false", "Width": "0" }, "remove": ["Tip"], "expectSha256": ["<sha256>"], "reapply": true }
+{ "id": "web-cfg", "type": "file-text-replace", "category": "ad", "rationale": ["L-A8"], "evidence": "observed",
+  "target": "{root}\\resources\\web\\config.js", "find": "showVipBanner:!0", "replace": "showVipBanner:!1", "count": 1,
+  "expectSha256": ["<sha256>"], "reapply": true }
+{ "id": "asar-ui", "type": "asar-edit", "category": "ad", "rationale": ["L-A7"], "evidence": "observed",
+  "target": "{root}\\resources\\app.asar", "expectSha256": ["<sha256 of the whole archive>"],
+  "onlyWhenNotRunning": ["{root}\\ExampleApp.exe"], "reapply": true,
+  "edits": [ { "entry": "index.html", "find": "<div class=\"promo-slot\"></div>", "replace": "", "count": 1 },
+             { "entry": "dist/app.css", "append": ".promo-slot { display: none !important; }" },
+             { "entry": "dist/main.js", "regex": "promo:\\s*true", "replace": "promo: false", "count": 1 } ] }
+{ "id": "popup-patch", "type": "byte-patch", "category": "ad", "rationale": ["L-A4"], "evidence": "hypothesis",
+  "when": "PatchPopupDll", "target": "{ver}\\biz_popup.dll", "find": "74 0F E8 10 20 30 40",
+  "replace": "EB 0F E8 10 20 30 40", "count": 1, "expectSha256": ["<sha256>"] }
+{ "id": "promo-page", "type": "file-stub", "category": "ad", "rationale": ["L-A5"], "evidence": "observed",
+  "target": ["{root}\\Components\\biz_center\\promo.html"], "stub": "empty-html", "expectSha256": ["<sha256>"], "reapply": true }
+{ "id": "hosts", "type": "hosts-block", "category": "telemetry", "rationale": ["L-T2"], "evidence": "observed",
+  "when": "BlockHosts", "acknowledgeFlagging": true, "target": ["ads.example.com", "telemetry.example.com"] }
+```
+
+Plan lines (from `examples/fabrikam-drive` on a fake tree, paths shortened):
+
+```
+15. [asar-ui] Vendor edit (asar-edit) of C:\...\resources\app.asar: entries index.html, dist/app.css, dist/main.js; header sha256 9152800b -> 1b149311 (an exe that pins the header needs a byte-patch of that value: scripts/ui_pin_map.py) (sha256 396ab249)
+    asar-edit, ad, evidence observed, reapply
+17. [web-cfg] Vendor edit (file-text-replace) of C:\...\resources\web\config.js: 1 match(es) of 'showVipBanner:!0' (UTF-8) (sha256 231413d1)
+    file-text-replace, ad, evidence observed, reapply
 ```
 
 ## Known Failures
@@ -553,8 +709,10 @@ Install the watch task only after the core-function probe passed (P6); a task th
   (nearest existing ancestor resolved by handle, the missing rest appended) must also lie under the base's real
   path, so a junction above the root cannot carry a change outside it; a path that cannot be resolved is refused.
 - Core contract: refuses actions on core files, folders containing them, core services and core processes.
-  `core.preserve` files may only be edited in place (`ini-set`, `json-set`, `preboot-file-edit`, a hook with
-  `-EditInPlace`); any other action on them or on a folder that contains them is refused.
+  `core.preserve` files may only be edited in place (`ini-set`, `json-set`, `preboot-file-edit`, the vendor edit
+  types, a hook with `-EditInPlace`); any other action on them or on a folder that contains them is refused.
+- Vendor edits: only a file whose sha256 is an analysed original (`expectSha256`) or the tool's own write over one,
+  only at the exact match count, with the bytes before each edit kept and hash-checked first (see Vendor Edits).
 - Folders are replaced only after the loaded-module check (full module paths, 32-bit modules included) found no
   module under them and could inspect every process that matters; unknown defers, it never passes.
 - Processes are stopped only by exact full-path match, then by PID. A process of that name whose path cannot be
@@ -579,7 +737,8 @@ Install the watch task only after the core-function probe passed (P6); a task th
 - Browser policy: only `ExtensionInstallBlocklist` values the tool adds under a free number of the list in force (HKLM,
   or HKCU when only HKCU has entries, so the owner's user list is never switched off); existing entries are never
   changed, and only keys the tool created are removed again.
-- No `sc delete`, no binary patching, no Defender changes, no Microsoft domains in hosts.
+- No `sc delete`, no Defender changes, no hosts entries for wildcards, IP addresses or shared domains (Microsoft,
+  Windows Update, Google, Apple, Cloudflare, Akamai, certificate status hosts, CDN suffixes).
 
 ## Journal
 
@@ -590,7 +749,9 @@ Install the watch task only after the core-function probe passed (P6); a task th
   after`. `original` is the state found; `after` is the state the tool is about to write.
 - The `key` identifies the changed object (`fs:<path>`, `reg:<hive><view>\<key>|<value>`, `regkey:<hive><view>\<key>`,
   `regval:<hive><view>\<key>|<value>`, `extblock:<hive><view>\<policy key>|<id>`, `ifeo:<exe>`, `svc:<name>`,
-  `acl:<path>|<sid>`, `ini:<path>|<section>|<key>`, `json:<path>|<pointer>`, `watchtask:<name>`, ...). An `extblock:`
+  `acl:<path>|<sid>`, `ini:<path>|<section>|<key>`, `json:<path>|<pointer>`, `vedit:<path>|<action>`, `hosts:<action>`,
+  `watchtask:<name>`, ...). A `file-stub` uses the `fs:` key, so when it takes over a folder placeholder its later
+  line also changes the entry's `prim`, action and description while the first `original` stays. An `extblock:`
   entry's after-state names the value number it wrote; a re-write under another number updates it. The first `original` for a key wins forever: a rerun
   after the vendor reset something does not overwrite the true original. A later line for the same key only
   updates `after` (for example when a rebuilt manifest writes a different value). A placeholder re-created after it
@@ -605,6 +766,7 @@ Install the watch task only after the core-function probe passed (P6); a task th
   SKIP; a half-made change shows up as CONFLICT instead of being overwritten.
 
 Deleted registry keys are exported to `regkeys\`, replaced files and folders are copied to `backup\` before the
-journal line is written, and a vendor build that differs from the first original is kept there as
-`<key16>.<sha8>.bin` before a re-assert replaces it (`-Uninstall` deletes `backup\` with the rest). The journal and
+journal line is written, a vendor build that differs from the first original is kept there as
+`<key16>.<sha8>.bin` before a re-assert replaces it, and the bytes before each vendor edit are kept as
+`vedit-<sha16>.bin` (`-Uninstall` deletes `backup\` with the rest). The journal and
 backups are DATA: they stay on the machine and never go into a public repo.
