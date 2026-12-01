@@ -7,7 +7,7 @@ Reverse-engineer one adware-ish Windows app, find every way its junk starts and 
 [![Vendor Edits](https://img.shields.io/badge/Vendor%20Edits-Local%20and%20Pinned-green?style=flat)](skills/app-debloat/reference/levers.md)
 [![Auto Re-Apply](https://img.shields.io/badge/App%20Updates-Auto%20Re--Apply-green?style=flat)](skills/app-debloat/reference/pipeline.md)
 [![Languages](https://img.shields.io/badge/Languages-EN%20%2F%20CN-blue?style=flat)](#languages)
-[![Roadmap](https://img.shields.io/badge/Roadmap-v1.0.0-purple?style=flat)](ROADMAP.md)
+[![Roadmap](https://img.shields.io/badge/Roadmap-v1.1.0-purple?style=flat)](ROADMAP.md)
 [![Release](https://img.shields.io/github/v/release/SanJerry007/app-debloat?style=flat)](https://github.com/SanJerry007/app-debloat/releases)
 
 [English](README.md) | [中文版](README_CN.md)
@@ -70,13 +70,13 @@ Every stage writes to the ledger before the next one starts, so a run resumes fr
 
 ## Levers and Engine Actions
 
-Levers are picked least-flagged and narrowest first: config gate off, same-named placeholder, file or folder deny-write ACL, service disable, scheduled task disable, per-program firewall rule (outbound, or inbound for a listener), shell extension block, IFEO by image name, and hosts only as a discouraged last resort. Registry entry removal and a browser extension policy block answer the cross-app hijacks. When none of them reaches an ad that the same page, window or skin draws along with core UI, the script edits the vendor's own files on your machine: CSS, skin XML, HTML, JS, entries inside `.asar` archives, or an exact byte patch (a stored integrity hash included). Each edit is pinned to the analysed original by sha256, prefers changes to what is drawn over changes to what the client sends, and is undone byte for byte; a modified file is never published, nothing unlocks paid features, and no edit touches what the client sends to a payment, license or login endpoint.
+Levers are picked least-flagged and narrowest first: config gate off, same-named placeholder, file or folder deny-write ACL, service disable, scheduled task disable, per-program firewall rule (outbound, or inbound for a listener), shell extension block, IFEO by image name, and a hosts block for names only the vendor's ads use, offered as an owner opt-in and never a default. Registry entry removal and a browser extension policy block answer the cross-app hijacks. When none of them reaches an ad that the same page, window or skin draws along with core UI, the script edits the vendor's own files on your machine: CSS, skin XML, HTML, JS, entries inside `.asar` archives, or an exact byte patch (a stored integrity hash included). Each edit is pinned to the analysed original by sha256, prefers changes to what is drawn over changes to what the client sends, and is undone byte for byte; a modified file is never published, nothing unlocks paid features, and no edit touches what the client sends to a payment, license or login endpoint. Some Electron clients check the whole archive, not only its header: there, any change to one entry made the UI host crash-loop after login, so an archive edit counts as verified only after P6 samples the UI host several times over a few minutes and finds no restart loop.
 
 | Group | Engine Action Types |
 |---|---|
 | Services and Tasks | `service-disable`, `task-disable` (recursive `taskPath` search) |
 | Files and Folders | `file-placeholder-dir`, `dir-placeholder-file`, `acl-deny-write` (`write` or `write+protect`, `emptyFirst`) |
-| Processes and Network | `ifeo-block`, `firewall-block-program` (`Outbound` or `Inbound`), `hosts-block` (discouraged) |
+| Processes and Network | `ifeo-block`, `firewall-block-program` (`Outbound` or `Inbound`), `hosts-block` (owner opt-in, not a default) |
 | Registry and Shell | `reg-set` (including `Binary` StartupApproved flags), `reg-delete-key` (`match`, `matchDefault`), `reg-delete-value`, `shellext-block`, `toast-off` |
 | Browser Policy | `browser-ext-block` (`ExtensionInstallBlocklist` for Chrome and Edge, optional `removeExternal`) |
 | Settings Files | `ini-set`, `json-set` (both with `onlyWhenNotRunning`), `preboot-file-edit` (a one-shot pre-logon edit for settings held in shared memory) |
@@ -112,7 +112,7 @@ Some defaults change how other software behaves. The plan and the per-app README
 - **Watch Task.** `-Install` registers only after a clean apply, then re-asserts blocking actions at logon and every 6 hours. An unknown app version stops re-application until the analysis is redone.
 - **Known Failures.** An explained, accepted failure (a security suite vetoing one service change) becomes a manifest `knownFailure {reason, ref}`: logged as a WARN with its reason on every run, so a new failure still shows as one.
 - **Guards.** Only resolved install roots and declared folders are touched; drive roots, Windows, Program Files, the Users folder and reparse points are refused; processes are stopped by full path, then PID; vendor services are disabled, never deleted; antivirus is never disabled or excluded.
-- **Vendor Edits, Local and Pinned.** A vendor file is edited only while it holds the original the analysis pinned by sha256 (or the script's own earlier edit over it); any other build is a drift failure that writes nothing. The bytes before each edit are kept and come back byte for byte on `-Uninstall`. `ui_pin_map.py` shows first which files an SRI attribute, a chunk hash map, asar integrity or an exe pins.
+- **Vendor Edits, Local and Pinned.** A vendor file is edited only while it holds the original the analysis pinned by sha256 (or the script's own earlier edit over it); any other build is a drift failure that writes nothing. The bytes before each edit are kept and come back byte for byte on `-Uninstall`. `ui_pin_map.py` shows first which files an SRI attribute, a chunk hash map, asar integrity or an exe pins. After an archive edit, P6 samples the UI host repeatedly instead of looking once, because a client that checks the whole archive restarts in a loop rather than failing once.
 - **Private Data Stays Private.** Ledgers, snapshots, journals and verification records live in a private companion repo; public outputs carry no extracted keys, decrypted configs, modified vendor files or vendor binaries.
 
 ## Install
@@ -152,12 +152,18 @@ The skill then snapshots the app read-only, maps launch chains and gates, writes
 
 Per-app public repos built with this method:
 
-| App | Version Analyzed | Kind | Repo |
-|---|---|---|---|
-| Sogou Pinyin | 15.5 | Input method; the original case the method was distilled from | [sogou-ime-debloat](https://github.com/SanJerry007/sogou-ime-debloat) |
-| NetEase Youdao Translate | 11.3.24.0 | Translation client (CEF), per-user install | [youdao-translate-debloat](https://github.com/SanJerry007/youdao-translate-debloat) |
-| Quark and Quark Netdisk | 7.4.9.1045 | Chromium-fork browser with a cloud drive and SYSTEM updater services | [quark-debloat](https://github.com/SanJerry007/quark-debloat) |
-| Baidu Netdisk | 8.2.1.102 | Cloud drive (Electron) with a BitTorrent engine, overlays and a SYSTEM utility service | [baidu-netdisk-debloat](https://github.com/SanJerry007/baidu-netdisk-debloat) |
+| App | Version Analyzed | Kind | Removed by Default | Repo |
+|---|---|---|---|---|
+| Sogou Pinyin | 15.5 | Input method; the original case the method was distilled from | Ad popups and toast ads, the AI assistant, online stickers, game center and desktop pet, the PDF editor and its context menu, Tencent telemetry and ad SDKs, auto-update and component re-install | [sogou-ime-debloat](https://github.com/SanJerry007/sogou-ime-debloat) |
+| NetEase Youdao Translate | 11.3.24.0 | Translation client (CEF), per-user install | The membership offer, the AI tool row (AIBox, AI writing, paper tools, rewriting), the AI assistant button, the knowledge base and simultaneous transcription tabs; the query box, model selector, document drop zone, screenshot translation and word and selection lookup stay. A hosts block for the ad hosts is an opt-in (`-BlockAdHosts`) | [youdao-translate-debloat](https://github.com/SanJerry007/youdao-translate-debloat) |
+| Quark and Quark Netdisk | 7.4.9.1045 | Chromium-fork browser with a cloud drive and SYSTEM updater services | The first-month discount badge and the AI video summary, recording minutes and quick transfer tool tiles (an `app.asar` edit; the netdisk still opens and lists files), and silent 7.5.x installer downloads (a read-only placeholder file owned by Administrators at `{userData}\updates`) | [quark-debloat](https://github.com/SanJerry007/quark-debloat) |
+| Baidu Netdisk | 8.2.1.102 | Cloud drive (Electron) with a BitTorrent engine, overlays and a SYSTEM utility service | Updates, log upload, inbound P2P, overlays, the context menu, the Office add-in, notifications, the browser extension, Open With entries, autostart and the This PC entry | [baidu-netdisk-debloat](https://github.com/SanJerry007/baidu-netdisk-debloat) |
+
+The Youdao, Quark and Baidu rows come from live runs with engine 1.7.0. What they do not reach yet:
+
+- **Youdao.** The result-page ad and AI toolbar edits are applied but not yet confirmed on screen.
+- **Quark.** The edits for the PC backup card and the quick transfer sidebar dot did not take effect; this is under investigation.
+- **Baidu.** In-window ads remain. Any edit to `core.asar`, even of one entry, made the UI host crash-loop after login, while the original runs stable: the client checks the whole archive. The `core.asar` ad edit ships off behind `-PatchCoreAsar` (experimental, do not use) until that check is located.
 
 The listed version is the build that was analyzed. Offsets and paths hold for that build, and a script built with the engine refuses any other version (unless run with `-Force`) until its manifest is rebuilt from a fresh analysis.
 
@@ -173,6 +179,7 @@ The listed version is the build that was analyzed. Offsets and paths hold for th
 - Antivirus may flag or silently revert IFEO and hosts changes; the pipeline re-reads them but cannot prevent it.
 - Account-bound apps can kick or ban modified clients; in-tree changes need the owner's explicit consent per app.
 - A vendor edit holds for one build of the file: an update stops it with a drift failure until the analysis is redone, and a byte patch leaves the binary's signature invalid.
+- Some Electron clients check a whole `.asar` archive in a way no fuse or pin map shows; an edit there crash-loops the UI and stays off until the check is found.
 - Blocking an updater also blocks that vendor's security fixes; the plan states the cost and how to update by hand.
 
 ## Languages
