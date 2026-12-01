@@ -1506,6 +1506,8 @@ function Get-AdNoopBytes {
     if ($null -ne $script:AdNoopBytes) { return , $script:AdNoopBytes }
     $keep = Join-Path $script:Ad.StateDir 'noop-stub.exe'
     if (Test-AdNoopStub $keep) { $script:AdNoopBytes = [IO.File]::ReadAllBytes($keep); return , $script:AdNoopBytes }
+    # PowerShell 7 builds a .NET Core program that cannot start on its own and pops an error box.
+    if ($PSVersionTable.PSEdition -ne 'Desktop') { throw 'the noop-exe stub needs Windows PowerShell 5.1 (powershell.exe), not PowerShell 7; run the script again from powershell.exe' }
     $persist = $script:Ad.Mode -ne 'Plan'
     if ($persist -and -not (Test-Path -LiteralPath $script:Ad.StateDir)) { Protect-AdStateDir }
     $dir = if ($persist) { $script:Ad.StateDir } else { [IO.Path]::GetTempPath() }
