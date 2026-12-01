@@ -45,7 +45,7 @@ Levers are picked least-flagged and narrowest first: config gate off, same-named
 | Registry and Shell | `reg-set` (including `Binary` StartupApproved flags), `reg-delete-key` (`match`, `matchDefault`), `reg-delete-value`, `shellext-block`, `toast-off` |
 | Browser Policy | `browser-ext-block` (`ExtensionInstallBlocklist` for Chrome and Edge, optional `removeExternal`) |
 | Settings Files | `ini-set`, `json-set` (both with `onlyWhenNotRunning`), `preboot-file-edit` (a one-shot pre-logon edit for settings held in shared memory) |
-| Vendor Edits | `file-text-append` (a marked CSS, JS or HTML block), `xml-attr-set` (skin element attributes), `file-text-replace` (exact count), `asar-edit` (entries inside an `.asar`, header integrity updated), `byte-patch` (exact bytes, exact count), `file-stub` (an inert page, image or empty file) |
+| Vendor Edits | `file-text-append` (a marked CSS, JS or HTML block), `xml-attr-set` (skin element attributes), `file-text-replace` (exact count), `asar-edit` (entries inside an `.asar`, header integrity updated), `byte-patch` (exact bytes, exact count), `file-stub` (an inert page, image or empty file, or a no-op exe compiled on the machine) |
 | App-Specific | `hook` (named scriptblocks, for example a config codec that derives its key at run time from the owner's install) |
 
 The full field reference is [manifest.md](../skills/app-debloat/reference/manifest.md); lever trade-offs and hijack recipes are in [levers.md](../skills/app-debloat/reference/levers.md).

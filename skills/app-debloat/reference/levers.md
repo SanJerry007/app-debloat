@@ -37,6 +37,7 @@ Delete `x.exe` (or a DLL) and create an empty directory named `x.exe` at the sam
   - Stop the owning process by PID first; a loaded DLL cannot be removed.
   - The parent must not be writable to the updater in a way that lets it remove the placeholder; if it is, add lever 3.
   - A page or image that a Chromium window loads (a `file://` URL, an ad window's html, a banner png): use `file-stub` (`empty-html`, `empty-png` or `empty`), a read-only file with inert content, not a folder; a folder in its place shows up as an "Index of" listing. `file-stub` takes over a folder placeholder the tool placed at the same path, keeping its backup, and like a placeholder it keeps a vendor-restored build as `backup\<key16>.<sha8>.bin` before stubbing it again.
+  - An exe the vendor may start through the shell (ShellExecute, a `.url` or shortcut, a protocol handler): a folder placeholder named like an exe makes `CreateProcess` fail, but ShellExecute opens the folder in an Explorer window, which looks to the owner like a random popup. Use `file-stub` with `stub: noop-exe`: a Windows program whose `Main` returns 0, with no window and no network, compiled on the owner's machine with `Add-Type` (no binary ships), kept as `noop-stub.exe` in the state folder so its sha256 stays stable, journaled and restored on undo like any stub. Keep that name out of `ifeo-block`: the IFEO `Debugger` is a path that never exists, so the shell launch fails instead and the caller may show an error box. When unsure how the vendor starts an exe, prefer `noop-exe` for every exe placeholder; folders stay right for DLLs, which are only loaded.
 
 ## 3. File or Directory ACL Deny
 
@@ -252,6 +253,7 @@ Injected bypass DLLs, memory edits and signature-check bypass values (a vendor's
 | In-app downloader staging an installer | `acl-deny-write` with `emptyFirst`, folder in `allowedRoots` | `dir-placeholder-file` |
 | Ad drawn by a page or skin that also draws core UI | `file-text-append` CSS on an unpinned stylesheet, or `xml-attr-set` on the skin element (`ui_pin_map.py` first) | `asar-edit` of the bundle's page, style or config |
 | Ad page or image a Chromium window loads | `file-stub` (`empty-html`, `empty-png`) | none |
+| Exe the vendor may start through ShellExecute | `file-stub` with `noop-exe` (no `ifeo-block` on that name) | `file-placeholder-dir` only when every launch is `CreateProcess` |
 | Promo flag in a bundle's own config | `file-text-replace` with an exact count | `asar-edit` when it lives in the asar |
 | Popup decided in native code, no switch | `byte-patch` at the anchored site, signature loss stated | a residual in the ledger |
 | An exe pins the asar header (embedded asar integrity) | `byte-patch` of the stored header sha256 next to the `asar-edit` | another lever |
