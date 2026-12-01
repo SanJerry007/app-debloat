@@ -5,7 +5,7 @@ description: "Debloat one rogue Windows app: map launch chain, gates and self-re
 
 # app-debloat
 
-> Keep only the core. Everything outside the app's core function contract (upload and download for a cloud drive, typing for an IME) is blocked by default, its changes to the system included; options are mainly Keep switches that keep one feature, and the few that remove more say why. Find the real gate and every way back, use the least invasive lever, prove it by behavior, keep it applied. Full text: `PHILOSOPHY.md`.
+> Keep only the core. Everything outside the app's core function contract (upload and download for a cloud drive, typing for an IME) is blocked by default, its changes to the system included; options are mainly Keep switches that keep one feature, and the few that remove more say why. Find the real gate and every way back, use the least invasive lever, prove it by behavior, keep it applied. Reasons and costs, for the plan: `reference/principles.md`.
 
 ## When to Use and When to Stop
 
