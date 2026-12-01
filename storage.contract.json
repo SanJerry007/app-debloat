@@ -52,7 +52,7 @@
       "schema": "Per-run output folders plus skill-build evidence artifacts",
       "producer": "Evaluator and the paired-run harness",
       "consumer_or_final_deliverable": "Independent review and acceptance_gate.py",
-      "retention_rule": {"class": "core", "rule": "Keep the evidence bound to the accepted candidate and the latest attempt; remove superseded attempts once a newer candidate is accepted."},
+      "retention_rule": {"class": "core", "rule": "Keep the evidence bound to the accepted candidate and the latest attempt; remove superseded attempts once a newer candidate is accepted. Keep g1-attempt1/scoring: it holds the frozen oracle that g1/scoring/build-scores.py and finalize.py read and hash-check."},
       "rebuild_or_restore": "Rerun the evaluator against the same candidate and policy",
       "max_bytes": 268435456
     },
