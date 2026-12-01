@@ -148,6 +148,10 @@ CONTOSO = {
             args={"disable": ["AiChat", "Pet", "GameCenter", "BizCenter"]}),
         act("updater-files", "file-placeholder-dir", "updater", ["L-R2", "L-R3"], createIfMissing=True,
             target=["{ver}\\ContosoUpdate.exe", "{ver}\\ContosoDownload.exe", "{root}\\Components\\ContosoComMgr.exe"]),
+        # The tool starts this one through ShellExecute: a folder placeholder there would open in Explorer, so it
+        # gets a no-op program instead, and its name stays out of the IFEO list (a missing Debugger fails the
+        # ShellExecute call, which may show an error box).
+        act("biz-launcher", "file-stub", "promo", ["L-R4"], target=["{ver}\\ContosoBizLauncher.exe"], stub="noop-exe"),
         act("sdk-dlls", "file-placeholder-dir", "telemetry", ["L-T1"], evidence="inferred", when="RemoveSdkDlls",
             evidenceNote="loaded by ContosoTool.exe per import xrefs; core independence not yet probed",
             target=["{ver}\\beacon_sdk.dll", "{ver}\\remote_cfg.dll", "{root}\\Components\\biz_center\\*\\ad_sdk.dll"],
@@ -169,7 +173,7 @@ CONTOSO = {
         act("toolkit-autorun", "reg-delete-value", "promo", ["L-P6"],
             target="HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", names=["ContosoToolkits"]),
         act("ifeo", "ifeo-block", "updater", ["L-R2", "L-R4"],
-            target=["ContosoComMgr.exe", "ContosoUpdate.exe", "ContosoBizLauncher.exe", "ContosoAiChat.exe"]),
+            target=["ContosoComMgr.exe", "ContosoUpdate.exe", "ContosoAiChat.exe"]),
         act("env-ini", "preboot-file-edit", "ad", ["L-G2"], target=["{userData}\\*\\env.ini"], section="Setting",
             set={"AutoUpdate": "2", "EnableAdsDispatch": "0", "AiChatSwitch": "0"}, dropFromSections=["SyncMode"]),
         act("cloud-autocheck", "ini-set", "updater", ["L-R5"], path="{sharedData}\\cloud.ini", section="Update",

@@ -203,6 +203,21 @@
       ]
     },
     {
+      "id": "biz-launcher",
+      "type": "file-stub",
+      "category": "promo",
+      "rationale": [
+        "L-R4"
+      ],
+      "evidence": "observed",
+      "reversible": true,
+      "reapply": true,
+      "target": [
+        "{ver}\\ContosoBizLauncher.exe"
+      ],
+      "stub": "noop-exe"
+    },
+    {
       "id": "sdk-dlls",
       "type": "file-placeholder-dir",
       "category": "telemetry",
@@ -355,7 +370,6 @@
       "target": [
         "ContosoComMgr.exe",
         "ContosoUpdate.exe",
-        "ContosoBizLauncher.exe",
         "ContosoAiChat.exe"
       ]
     },

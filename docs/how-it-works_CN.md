@@ -45,7 +45,7 @@
 | 注册表和资源管理器 | `reg-set`（包括 StartupApproved 的 `Binary` 标志）、`reg-delete-key`（`match`、`matchDefault`）、`reg-delete-value`、`shellext-block`、`toast-off` |
 | 浏览器策略 | `browser-ext-block`（Chrome 和 Edge 的 `ExtensionInstallBlocklist`，可选 `removeExternal`） |
 | 设置文件 | `ini-set`、`json-set`（都支持 `onlyWhenNotRunning`）、`preboot-file-edit`（给存在共享内存里的设置做一次登录前修改） |
-| 厂商文件改动 | `file-text-append`（加一段带标记的 CSS、JS 或 HTML）、`xml-attr-set`（改皮肤元素的属性）、`file-text-replace`（匹配次数必须精确）、`asar-edit`（改 `.asar` 包里的条目，同时更新头部完整性）、`byte-patch`（精确字节、精确次数）、`file-stub`（换成空页面、空图片或空文件） |
+| 厂商文件改动 | `file-text-append`（加一段带标记的 CSS、JS 或 HTML）、`xml-attr-set`（改皮肤元素的属性）、`file-text-replace`（匹配次数必须精确）、`asar-edit`（改 `.asar` 包里的条目，同时更新头部完整性）、`byte-patch`（精确字节、精确次数）、`file-stub`（换成空页面、空图片、空文件，或在本机现编译的空程序） |
 | 软件专属 | `hook`（具名脚本块，比如在运行时从机主自己的安装里推导密钥的配置编解码器） |
 
 完整字段说明见 [manifest.md](../skills/app-debloat/reference/manifest.md)；各手段的取舍和劫持处置方法见 [levers.md](../skills/app-debloat/reference/levers.md)。

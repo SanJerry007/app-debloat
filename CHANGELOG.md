@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here (Keep a Changelog style).
 
+## [Unreleased]
+### Added
+- Engine 1.9.0: `file-stub` takes `stub: noop-exe` for `.exe` targets. A folder placeholder named like an exe opens in Explorer when the vendor starts it through ShellExecute; the stub is a Windows program whose `Main` returns 0, with no window and no network, compiled on the machine with `Add-Type` (no binary ships), kept as `noop-stub.exe` in the state folder so its sha256 stays stable, journaled, and restored from the backup on undo. A dry run compiles to a temp folder only. levers.md (lever 2 pitfalls, Choosing Quickly) explains when to use it and why the name stays out of `ifeo-block`.
+- Examples: contoso-pinyin stubs `ContosoBizLauncher.exe` with `noop-exe` and drops it from its IFEO list.
+
 ## [1.2.0] - 2026-11-30
 ### Added
 - Version families (engine 1.8.0): `version.supported.families` takes dotted prefixes (`"12.4.*"`) or `{min, max}`. On a new build inside a family every version-agnostic action runs; build-pinned actions (vendor edits that do not fit, stubs over an unpinned build, hooks unless `versionAgnostic: true`, any action with `buildPinned: true`) print `PEND` and one `new version X: N pinned edit(s) pending adaptation` line, and `-Install` still registers the watch task. Versions outside every family are refused as before.
