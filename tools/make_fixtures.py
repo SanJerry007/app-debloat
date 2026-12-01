@@ -7,7 +7,8 @@ blob built here, whose sha256 the vendor edit examples pin). Never paste a real 
 journal or manifest from a real machine into this file; real runs belong in the private companion.
 
 Usage:
-  python tools/make_fixtures.py                      # write examples/ (manifests, hooks, built scripts)
+  python tools/make_fixtures.py                      # write examples/ (manifests, hooks, built scripts and the
+                                                     # one-click launchers next to each script)
   python tools/make_fixtures.py --fake-root DIR      # also build fake installs under DIR and print the
                                                      # environment variables that point the scripts at them
   python tools/make_fixtures.py --no-build           # write manifests only (no PowerShell needed)
@@ -113,7 +114,9 @@ CONTOSO = {
             {"source": "registry", "path": "HKLM\\SOFTWARE\\WOW6432Node\\ContosoPinyin", "name": "Version"},
             {"source": "dirname"},
         ],
-        "supported": {"versions": ["12.4.0.1234", "12.3.9.1000"]},
+        # versions: the builds the inventory inspected. families: the lines of builds expected to keep working. A new
+        # 12.4 build runs every version-agnostic action and re-pins or skips (PEND) each build-pinned one.
+        "supported": {"versions": ["12.4.0.1234", "12.3.9.1000"], "families": ["12.4.*"]},
     },
     "core": {
         "files": ["{ver}\\ContosoTool.exe", "{ver}\\ContosoCloud.exe", "{ver}\\ContosoImeBroker.exe"],
@@ -125,21 +128,23 @@ CONTOSO = {
         "probe": "type pinyin in a test window launched by the skill; read the committed text back",
     },
     "options": [
-        {"name": "KeepSync", "default": False,
+        {"name": "KeepSync", "default": False, "helpZh": "保留账号和词库的多设备同步（不拦 ContosoUserSync.exe）。同步不属于打字本身，所以默认拦掉。",
          "help": "Keep account and dictionary sync across devices (ContosoUserSync.exe is not blocked). Sync is not typing, so it is blocked by default."},
-        {"name": "BlockNet", "default": False,
+        {"name": "BlockNet", "default": False, "helpZh": "另外给 ContosoTool.exe 加防火墙规则。默认不开：它是核心进程，打字要用的细胞词库也靠它下载。",
          "help": "Also firewall ContosoTool.exe. Not a default: it is a core process and also fetches the cell dictionaries typing uses."},
-        {"name": "RemoveSdkDlls", "default": False,
+        {"name": "RemoveSdkDlls", "default": False, "helpZh": "把埋点和远程配置 SDK 的 DLL 换成占位文件夹。先在替换后做一次打字测试，确认没问题才能设为默认。",
          "help": "Replace the beacon and remote-config SDK DLLs. Verify by: a typing probe with them replaced; list the after-apply and after-reboot VER entries in verifiedBy to make it a default."},
-        {"name": "RemoveAiFolders", "default": False,
+        {"name": "RemoveAiFolders", "default": False, "helpZh": "把 AI 和桌宠组件的文件夹换成占位文件。先在替换后做一次打字测试，确认没问题才能设为默认。",
          "help": "Replace the AI and pet component folders. Verify by: a typing probe with the folders replaced; list the after-apply and after-reboot VER entries in verifiedBy to make it a default."},
-        {"name": "PatchPopupDll", "default": False,
+        {"name": "PatchPopupDll", "default": False, "helpZh": "改掉 biz_popup.dll 里弹出推广窗口的那条跳转。这是字节补丁，DLL 签名会失效，改的是代码而不只是界面，所以默认不开。",
          "help": "Patch the jump that opens the promotion popup in biz_popup.dll (a byte patch: its signature becomes invalid). Not a default: it changes code, not only what is drawn. Verify by: a typing probe with the patch applied; list the after-apply and after-reboot VER entries in verifiedBy to make it a default."},
     ],
     "actions": [
         act("svc-repair", "service-disable", "repair", ["L-R1"], target=["ContosoPinyinSvc"], stop=True),
         act("task-toolkit", "task-disable", "promo", ["L-P2"], target=["\\ContosoPinyin\\ContosoToolkits*"]),
-        act("component-gate", "hook", "ai", ["L-G1"], hook="contoso-components",
+        # versionAgnostic: the hook sets components by id in a JSON file, so a new 12.4 build keeps running it;
+        # an unmarked hook is build-pinned and waits as PEND on a new build.
+        act("component-gate", "hook", "ai", ["L-G1"], hook="contoso-components", versionAgnostic=True,
             args={"disable": ["AiChat", "Pet", "GameCenter", "BizCenter"]}),
         act("updater-files", "file-placeholder-dir", "updater", ["L-R2", "L-R3"], createIfMissing=True,
             target=["{ver}\\ContosoUpdate.exe", "{ver}\\ContosoDownload.exe", "{root}\\Components\\ContosoComMgr.exe"]),
@@ -211,7 +216,7 @@ FABRIKAM = {
             {"source": "file", "path": "{root}\\FabrikamDrive.exe"},
             {"source": "text", "path": "{root}\\resources\\build-info.json", "regex": "\"version\"\\s*:\\s*\"([^\"]+)\""},
         ],
-        "supported": {"versions": ["5.3.1"]},
+        "supported": {"versions": ["5.3.1"], "families": [{"min": "5.3.0", "max": "5.9.9999"}]},
     },
     "core": {
         "files": ["{root}\\FabrikamDrive.exe", "{root}\\FabrikamDriveHost.exe"],
@@ -223,15 +228,15 @@ FABRIKAM = {
         "probe": "sign in with a test account, upload and download a small file",
     },
     "options": [
-        {"name": "KeepAi", "default": False, "help": "Keep the AI assistant: its plugin and the two settings that turn it on."},
-        {"name": "KeepBrowserExtension", "default": False,
+        {"name": "KeepAi", "default": False, "helpZh": "保留 AI 助手：它的插件和打开它的两个设置。", "help": "Keep the AI assistant: its plugin and the two settings that turn it on."},
+        {"name": "KeepBrowserExtension", "default": False, "helpZh": "保留随软件附带的 Fabrikam Drive 浏览器扩展。默认用 Chrome 和 Edge 的策略拦掉它，之后浏览器会显示“由你的组织管理”；选这项就不会出现这行提示。",
          "help": "Keep the bundled Fabrikam Drive browser extension. By default it is blocked by Chrome and Edge policy, and the browsers then show 'Managed by your organization'; this switch avoids that banner."},
-        {"name": "KeepOverlays", "default": False,
+        {"name": "KeepOverlays", "default": False, "helpZh": "保留同步状态的图标覆盖。默认会删掉，因为它们会把别的软件的覆盖图标挤出资源管理器的数量上限（重启资源管理器后生效）。",
          "help": "Keep the sync-status overlay identifiers. By default they are removed, because they push other apps' overlays past Explorer's limit (takes effect after Explorer restarts)."},
-        {"name": "KeepP2PSeeding", "default": False,
+        {"name": "KeepP2PSeeding", "default": False, "helpZh": "保留传输进程的点对点监听。默认拦掉入站连接：下载照常，只是别人不能再从这台电脑拉数据。",
          "help": "Keep inbound connections to the transfer host's peer-to-peer listener. By default they are blocked: downloads keep working, but peers can no longer pull from this PC."},
-        {"name": "BlockHosts", "default": False, "help": "Also sink ad and telemetry hosts in the hosts file (discouraged: flagged by security products)."},
-        {"name": "RemoveUpdaterExe", "default": False,
+        {"name": "BlockHosts", "default": False, "helpZh": "另外在 hosts 文件里屏蔽广告和遥测域名。不推荐，安全软件会报警。", "help": "Also sink ad and telemetry hosts in the hosts file (discouraged: flagged by security products)."},
+        {"name": "RemoveUpdaterExe", "default": False, "helpZh": "把 FabrikamUpdate.exe 换成占位文件夹。先在替换后启动客户端，确认能登录、上传、下载，才能设为默认。",
          "help": "Replace FabrikamUpdate.exe with a placeholder. Verify by: start the client with the updater replaced and confirm sign-in, upload and download; list the after-apply and after-reboot VER entries in verifiedBy to make it a default."},
     ],
     "actions": [
@@ -359,9 +364,11 @@ $Hooks['contoso-components'] = @{
 }
 """
 
+# (key, manifest, hooks, launchers). Launchers carry fixed file names, so only one example ships them: --out writes
+# every fixture flat into one folder, where a second pair would overwrite the first.
 FIXTURES = [
-    ("contoso-pinyin", CONTOSO, CONTOSO_HOOKS),
-    ("fabrikam-drive", FABRIKAM, None),
+    ("contoso-pinyin", CONTOSO, CONTOSO_HOOKS, True),
+    ("fabrikam-drive", FABRIKAM, None, False),
 ]
 
 
@@ -371,9 +378,11 @@ def write(path: Path, text: str, bom=False):
     path.write_bytes((b"\xef\xbb\xbf" if bom else b"") + data)
 
 
-def build(manifest: Path, hooks, out: Path):
+def build(manifest: Path, hooks, out: Path, launchers=False):
     q = lambda p: "'" + str(p).replace("'", "''") + "'"
+    # -LauncherDir writes the one-click launchers (one-click debloat and undo .cmd files) next to the script.
     cmd = (f". {q(ENGINE)}; New-AppScript -ManifestPath {q(manifest)} -OutFile {q(out)} -TemplatePath {q(TEMPLATE)}"
+           + (f" -LauncherDir {q(out.parent)}" if launchers else "")
            + (f" -HooksPath {q(hooks)}" if hooks else "") + " | Out-Null")
     r = subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", cmd],
                        capture_output=True, text=True)
@@ -449,7 +458,7 @@ def main():
                                                "(used by the fleet-guards data_boundary reproducibility check)")
     a = ap.parse_args()
 
-    for key, manifest, hooks in FIXTURES:
+    for key, manifest, hooks, launchers in FIXTURES:
         d = a.out if a.out else EXAMPLES / key
         mpath = d / f"{key}.manifest.json"
         write(mpath, json.dumps(manifest, indent=2) + "\n")
@@ -458,7 +467,7 @@ def main():
             hpath = d / f"{key}.hooks.ps1"
             write(hpath, hooks, bom=True)
         if not a.no_build:
-            build(mpath, hpath, d / f"{manifest['taskPrefix']}Debloat.ps1")
+            build(mpath, hpath, d / f"{manifest['taskPrefix']}Debloat.ps1", launchers)
         print(f"wrote {d}")
 
     if a.fake_root:

@@ -73,6 +73,9 @@
       "versions": [
         "12.4.0.1234",
         "12.3.9.1000"
+      ],
+      "families": [
+        "12.4.*"
       ]
     }
   },
@@ -102,26 +105,31 @@
     {
       "name": "KeepSync",
       "default": false,
+      "helpZh": "\u4fdd\u7559\u8d26\u53f7\u548c\u8bcd\u5e93\u7684\u591a\u8bbe\u5907\u540c\u6b65\uff08\u4e0d\u62e6 ContosoUserSync.exe\uff09\u3002\u540c\u6b65\u4e0d\u5c5e\u4e8e\u6253\u5b57\u672c\u8eab\uff0c\u6240\u4ee5\u9ed8\u8ba4\u62e6\u6389\u3002",
       "help": "Keep account and dictionary sync across devices (ContosoUserSync.exe is not blocked). Sync is not typing, so it is blocked by default."
     },
     {
       "name": "BlockNet",
       "default": false,
+      "helpZh": "\u53e6\u5916\u7ed9 ContosoTool.exe \u52a0\u9632\u706b\u5899\u89c4\u5219\u3002\u9ed8\u8ba4\u4e0d\u5f00\uff1a\u5b83\u662f\u6838\u5fc3\u8fdb\u7a0b\uff0c\u6253\u5b57\u8981\u7528\u7684\u7ec6\u80de\u8bcd\u5e93\u4e5f\u9760\u5b83\u4e0b\u8f7d\u3002",
       "help": "Also firewall ContosoTool.exe. Not a default: it is a core process and also fetches the cell dictionaries typing uses."
     },
     {
       "name": "RemoveSdkDlls",
       "default": false,
+      "helpZh": "\u628a\u57cb\u70b9\u548c\u8fdc\u7a0b\u914d\u7f6e SDK \u7684 DLL \u6362\u6210\u5360\u4f4d\u6587\u4ef6\u5939\u3002\u5148\u5728\u66ff\u6362\u540e\u505a\u4e00\u6b21\u6253\u5b57\u6d4b\u8bd5\uff0c\u786e\u8ba4\u6ca1\u95ee\u9898\u624d\u80fd\u8bbe\u4e3a\u9ed8\u8ba4\u3002",
       "help": "Replace the beacon and remote-config SDK DLLs. Verify by: a typing probe with them replaced; list the after-apply and after-reboot VER entries in verifiedBy to make it a default."
     },
     {
       "name": "RemoveAiFolders",
       "default": false,
+      "helpZh": "\u628a AI \u548c\u684c\u5ba0\u7ec4\u4ef6\u7684\u6587\u4ef6\u5939\u6362\u6210\u5360\u4f4d\u6587\u4ef6\u3002\u5148\u5728\u66ff\u6362\u540e\u505a\u4e00\u6b21\u6253\u5b57\u6d4b\u8bd5\uff0c\u786e\u8ba4\u6ca1\u95ee\u9898\u624d\u80fd\u8bbe\u4e3a\u9ed8\u8ba4\u3002",
       "help": "Replace the AI and pet component folders. Verify by: a typing probe with the folders replaced; list the after-apply and after-reboot VER entries in verifiedBy to make it a default."
     },
     {
       "name": "PatchPopupDll",
       "default": false,
+      "helpZh": "\u6539\u6389 biz_popup.dll \u91cc\u5f39\u51fa\u63a8\u5e7f\u7a97\u53e3\u7684\u90a3\u6761\u8df3\u8f6c\u3002\u8fd9\u662f\u5b57\u8282\u8865\u4e01\uff0cDLL \u7b7e\u540d\u4f1a\u5931\u6548\uff0c\u6539\u7684\u662f\u4ee3\u7801\u800c\u4e0d\u53ea\u662f\u754c\u9762\uff0c\u6240\u4ee5\u9ed8\u8ba4\u4e0d\u5f00\u3002",
       "help": "Patch the jump that opens the promotion popup in biz_popup.dll (a byte patch: its signature becomes invalid). Not a default: it changes code, not only what is drawn. Verify by: a typing probe with the patch applied; list the after-apply and after-reboot VER entries in verifiedBy to make it a default."
     }
   ],
@@ -166,6 +174,7 @@
       "reversible": true,
       "reapply": true,
       "hook": "contoso-components",
+      "versionAgnostic": true,
       "args": {
         "disable": [
           "AiChat",

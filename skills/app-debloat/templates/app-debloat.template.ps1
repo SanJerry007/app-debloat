@@ -26,9 +26,15 @@
   restores an original only where the current state is still the one this script wrote.
   Actions backed only by inferred or hypothesis evidence are INACTIVE unless the manifest lists the checks in
   which the core function kept working with them applied ("verified by L-VER-NNN" in the plan): the plan lists
-  them with the option that enables them. Versions not listed in the manifest are refused by -Apply, -Install and
-  -Auto unless -Force. A vendor file edit runs only while the file holds an original the manifest pins by sha256,
-  or this script's own earlier edit over one; any other content is reported as drift and left untouched.
+  them with the option that enables them. A version listed in the manifest is tested. A new version inside a
+  declared family (version.supported.families, such as 12.4.*) runs every version-agnostic action and reports each
+  build-pinned one it cannot adapt as PEND ("new version X: N pinned edit(s) pending adaptation"). Any other
+  version is refused by -Apply, -Install and -Auto unless -Force. A vendor file edit runs only while the file holds
+  an original the manifest pins by sha256, a build re-pinned on this machine, or this script's own earlier edit over
+  one. On another build it tries the same anchors: when each matches exactly its count and the post-checks pass, the
+  new sha256 is kept in learned-pins.json in the state folder (journaled; the plan says "re-pinned for new build");
+  otherwise the edit is skipped with the reason (PEND on a family build, FAIL on a tested one). A byte patch
+  re-pins only when its action sets allowRepin.
   Planned items that a recorded knownFailure covers are marked and counted apart ("N change(s) planned, K of them
   known to fail"). Without elevation, scheduled tasks that only SYSTEM or Administrators can read are invisible:
   every task search then says so, and when an elevated enumeration was saved to
@@ -61,11 +67,18 @@
   compact line per run to history.log (known failures as [action-id xN, ref R], whose full text stays in auto.log;
   then the text of each failure as FAIL: <item :: error>, unique and cut to about 200 characters; then the WARN text).
   Placeholders it placed earlier that were deleted since are re-created while their parent folder exists.
-  On a version the manifest does not list it changes nothing, logs a WARN line and exits 2.
+  On a version outside every declared family it changes nothing, logs a WARN line and exits 2. The first run on
+  any version outside the tested set writes one NOTICE line to history.log and, when the owner created notify.cmd
+  in the state folder, runs it once with the app name and the version. The task never downloads code.
 
 .PARAMETER InstallRoot
   Use this folder as the install root instead of resolving it. It must still pass the manifest's vendor
   identity checks (expected files, signer, content), and its real path (junctions resolved) is what is checked.
+
+.PARAMETER Interactive
+  With -Install or -Uninstall, as the one-click launchers run it: a keep menu for the Keep* switches (Enter, or
+  15 seconds without input, keeps none), the app stopped first and restarted afterwards when it was running, and a
+  short summary in Chinese; waits for a key at the end.
 
 .PARAMETER Force
   Apply, install or auto-apply even when the installed version is not in the manifest's supported list.
@@ -83,6 +96,7 @@
   .\@@APP_PREFIX@@Debloat.ps1 -Apply       # do it once
   .\@@APP_PREFIX@@Debloat.ps1 -Install     # do it and keep it done after updates and repairs
   .\@@APP_PREFIX@@Debloat.ps1 -Uninstall
+  .\@@APP_PREFIX@@Debloat.ps1 -Install -Interactive   # what the one-click launcher runs
 #>
 [CmdletBinding()]
 param(
@@ -93,7 +107,8 @@ param(
     [switch]$Auto,
     [string]$InstallRoot,
     [switch]$Force,
-    [string[]]$IgnoreUninspectable = @()
+    [string[]]$IgnoreUninspectable = @(),
+    [switch]$Interactive
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
@@ -117,6 +132,9 @@ if (-not $mode) { exit 2 }
 $opts = @{}
 $optProp = ($ManifestJson | ConvertFrom-Json).PSObject.Properties['options']
 if ($optProp) { foreach ($o in @($optProp.Value)) { $opts[$o.name] = [bool](Get-Variable -Name $o.name -ValueOnly) } }
+if ($Interactive) {
+    exit (@(Invoke-AdInteractive -ManifestJson $ManifestJson -Hooks $Hooks -Mode $mode -Options $opts -InstallRoot $InstallRoot -ScriptPath $PSCommandPath)[-1])
+}
 $code = @(Invoke-AppDebloat -ManifestJson $ManifestJson -Hooks $Hooks -Mode $mode -Options $opts `
     -InstallRoot $InstallRoot -Force:$Force -ScriptPath $PSCommandPath -IgnoreUninspectable $IgnoreUninspectable)[-1]
 exit $code

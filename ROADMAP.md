@@ -1,10 +1,16 @@
 # Roadmap
 
-Current: **v1.1.0**
+Current: **v1.2.0**
 
 Release history is recorded in [CHANGELOG.md](CHANGELOG.md).
 
-## v1.1.0 (current)
+## v1.2.0 (current)
+- Version families (engine 1.8.0): a new build inside a declared family keeps every version-agnostic action running, re-pins vendor edits whose anchors still match exactly and reports the rest as PEND; `Update-AppVersion.ps1`, `smoke_test.ps1` and `Publish-Update.ps1` turn a vendor update into a delta-only rebuild and release (`reference/maintenance.md`).
+- Engine 1.8.1; the skill moved to SanJerry007/app-debloat; short READMEs with the detail in `docs/how-it-works.md`.
+- One-click launchers (`一键去广告.cmd`, `撤销.cmd`) next to each per-app script.
+- Attribution: every public repo built with app-debloat cites it (badge, credit section with the engine version, `CITATION.cff`, MIT), and every built script starts with an attribution header; the skill has its own `CITATION.cff`.
+
+## v1.1.0
 - Keep only the core: everything outside an app's core function contract, its changes to the system included, is blocked by default; options are mainly Keep switches (`unless`) that keep one feature, the few `when` options that remove more say why they are not defaults, and the dry run lists what each one keeps or enables.
 - `verifiedBy` on manifest actions: an `inferred` or `hypothesis` action is a default once P6 `VER` entries show the core contract held with it applied, after apply and after a reboot; the plan labels it `evidence inferred, verified by L-VER-012, L-VER-013`.
 - Vendor edits on the owner's machine (engine 1.7.0): `file-text-append`, `xml-attr-set`, `file-text-replace`, `asar-edit`, `byte-patch` and `file-stub`, each pinned to the analysed original by sha256 and undone byte for byte; `ui_pin_map.py` first lists what pins each file. Some Electron clients check the whole archive, so P6 samples the UI host repeatedly after an archive edit.

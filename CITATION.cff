@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use app-debloat or a script built with it, please cite it as below."
+title: app-debloat
+type: software
+authors:
+  - alias: SanJerry007
+abstract: "A Claude Code skill that reverse-engineers one adware-ish Windows app, maps every way its non-core components start and come back, and builds an idempotent, reversible, self-reapplying debloat script for it from a manifest."
+version: "1.2.0"
+date-released: "2026-11-30"
+license: MIT
+repository-code: "https://github.com/SanJerry007/app-debloat"
+url: "https://github.com/SanJerry007/app-debloat"
+keywords:
+  - windows
+  - debloat
+  - reverse-engineering
+  - powershell
+  - claude-code-skill
