@@ -7,7 +7,7 @@
 [![Vendor Edits](https://img.shields.io/badge/Vendor%20Edits-Local%20and%20Pinned-green?style=flat)](skills/app-debloat/reference/levers.md)
 [![Auto Re-Apply](https://img.shields.io/badge/App%20Updates-Auto%20Re--Apply-green?style=flat)](skills/app-debloat/reference/pipeline.md)
 [![Languages](https://img.shields.io/badge/Languages-EN%20%2F%20CN-blue?style=flat)](#语言)
-[![Roadmap](https://img.shields.io/badge/Roadmap-v1.0.0-purple?style=flat)](ROADMAP.md)
+[![Roadmap](https://img.shields.io/badge/Roadmap-v1.1.0-purple?style=flat)](ROADMAP.md)
 [![Release](https://img.shields.io/github/v/release/SanJerry007/app-debloat?style=flat)](https://github.com/SanJerry007/app-debloat/releases)
 
 [English](README.md) | [中文版](README_CN.md)
@@ -70,13 +70,13 @@
 
 ## 处置手段与引擎操作
 
-手段按“最不容易被杀毒软件报、范围最窄”优先：关配置开关、同名占位、文件或目录拒绝写入 ACL、禁用服务、禁用计划任务、按程序的防火墙规则（出站，或针对监听端口的入站）、屏蔽 Shell 扩展、按映像名设置 IFEO，hosts 只作为不推荐的最后手段。删除注册项和浏览器扩展策略专门对付跨软件劫持。这些手段都够不着、广告又和核心界面画在同一个页面、窗口或皮肤里时，脚本会在你的机器上直接改厂商自己的文件：CSS、皮肤 XML、HTML、JS、`.asar` 包里的条目，或者按字节精确打补丁（包括文件里存的完整性哈希）。每处改动都用 sha256 锁定分析时的原始文件，先改画出来的东西，再考虑改客户端发给厂商的内容，卸载时逐字节还原；改过的文件绝不公开，绝不解锁付费功能，也绝不改客户端发给支付、授权或登录接口的内容。
+手段按“最不容易被杀毒软件报、范围最窄”优先：关配置开关、同名占位、文件或目录拒绝写入 ACL、禁用服务、禁用计划任务、按程序的防火墙规则（出站，或针对监听端口的入站）、屏蔽 Shell 扩展、按映像名设置 IFEO。hosts 只拦厂商广告专用的域名，作为机主自己选择打开的选项，从不默认执行。删除注册项和浏览器扩展策略专门对付跨软件劫持。这些手段都够不着、广告又和核心界面画在同一个页面、窗口或皮肤里时，脚本会在你的机器上直接改厂商自己的文件：CSS、皮肤 XML、HTML、JS、`.asar` 包里的条目，或者按字节精确打补丁（包括文件里存的完整性哈希）。每处改动都用 sha256 锁定分析时的原始文件，先改画出来的东西，再考虑改客户端发给厂商的内容，卸载时逐字节还原；改过的文件绝不公开，绝不解锁付费功能，也绝不改客户端发给支付、授权或登录接口的内容。有些 Electron 客户端会校验整个 asar 包，不只看包头：在这种客户端上，哪怕只改一个条目，登录后界面进程也会反复崩溃重启。所以改 asar 包之后，要在 P6 里隔一段时间多次采样界面进程，几分钟内都没有反复重启，才算验证通过。
 
 | 类别 | 引擎操作类型 |
 |---|---|
 | 服务和计划任务 | `service-disable`、`task-disable`（`taskPath` 递归搜索） |
 | 文件和目录 | `file-placeholder-dir`、`dir-placeholder-file`、`acl-deny-write`（`write` 或 `write+protect`，可加 `emptyFirst`） |
-| 进程和网络 | `ifeo-block`、`firewall-block-program`（`Outbound` 或 `Inbound`）、`hosts-block`（不推荐） |
+| 进程和网络 | `ifeo-block`、`firewall-block-program`（`Outbound` 或 `Inbound`）、`hosts-block`（机主选择打开，不默认执行） |
 | 注册表和资源管理器 | `reg-set`（包括 StartupApproved 的 `Binary` 标志）、`reg-delete-key`（`match`、`matchDefault`）、`reg-delete-value`、`shellext-block`、`toast-off` |
 | 浏览器策略 | `browser-ext-block`（Chrome 和 Edge 的 `ExtensionInstallBlocklist`，可选 `removeExternal`） |
 | 设置文件 | `ini-set`、`json-set`（都支持 `onlyWhenNotRunning`）、`preboot-file-edit`（给存在共享内存里的设置做一次登录前修改） |
@@ -112,7 +112,7 @@
 - **计划任务。** `-Install` 只在一次干净的执行之后才注册，此后在登录时和每 6 小时重新确认拦截类操作。软件升级到未知版本时，自动重做会停下来，直到重新分析。
 - **已知失败。** 原因清楚、已经接受的失败（比如安全软件否决某个服务的修改）记成 manifest 里的 `knownFailure {reason, ref}`：每次运行都以 WARN 带原因记录，新的失败仍然会显示为失败。
 - **护栏。** 只动解析出来的安装目录和声明过的目录；拒绝驱动器根目录、Windows、Program Files、Users 目录和重解析点；先按完整路径再按 PID 结束进程；厂商服务只禁用不删除；从不关闭杀毒软件，也不加排除项。
-- **厂商文件只在本机改，并且锁定原文件。** 只有文件还是分析时用 sha256 锁定的原始版本（或脚本自己之前在它上面做的改动）时才会动手；换成别的版本就报 drift 失败，什么都不写。每次改动前的内容都会留一份，`-Uninstall` 时逐字节还原。动手之前先用 `ui_pin_map.py` 查清哪些文件被 SRI 属性、分块哈希表、asar 完整性或 exe 锁住。
+- **厂商文件只在本机改，并且锁定原文件。** 只有文件还是分析时用 sha256 锁定的原始版本（或脚本自己之前在它上面做的改动）时才会动手；换成别的版本就报 drift 失败，什么都不写。每次改动前的内容都会留一份，`-Uninstall` 时逐字节还原。动手之前先用 `ui_pin_map.py` 查清哪些文件被 SRI 属性、分块哈希表、asar 完整性或 exe 锁住。改过 asar 包之后，P6 要多次采样界面进程，不能只看一眼：校验整个包的客户端不会只失败一次，而是一直崩溃重启。
 - **私有数据不公开。** 账本、快照、日志和验证记录放在私有伴生仓里；公开产物不含提取出的密钥、解密后的配置、改过的厂商文件或厂商二进制。
 
 ## 安装
@@ -152,12 +152,18 @@ skill 会先只读地给软件做盘点，画出启动链、找出开关，写�
 
 用这套方法做出的单软件公开仓：
 
-| 软件 | 分析的版本 | 类型 | 仓库 |
-|---|---|---|---|
-| 搜狗输入法 | 15.5 | 输入法；这套方法最初就是从它总结出来的 | [sogou-ime-debloat](https://github.com/SanJerry007/sogou-ime-debloat) |
-| 网易有道翻译 | 11.3.24.0 | 翻译客户端（CEF），装在用户目录 | [youdao-translate-debloat](https://github.com/SanJerry007/youdao-translate-debloat) |
-| 夸克与夸克网盘 | 7.4.9.1045 | Chromium 魔改浏览器，带网盘和 SYSTEM 更新服务 | [quark-debloat](https://github.com/SanJerry007/quark-debloat) |
-| 百度网盘 | 8.2.1.102 | 网盘客户端（Electron），带 BT 引擎、图标角标和 SYSTEM 工具服务 | [baidu-netdisk-debloat](https://github.com/SanJerry007/baidu-netdisk-debloat) |
+| 软件 | 分析的版本 | 类型 | 默认去掉的东西 | 仓库 |
+|---|---|---|---|---|
+| 搜狗输入法 | 15.5 | 输入法；这套方法最初就是从它总结出来的 | 广告弹窗和系统通知广告、AI 助手、联网表情包、游戏中心和桌面宠物、PDF 编辑器及其右键菜单、腾讯遥测和广告 SDK、自动升级和组件回装 | [sogou-ime-debloat](https://github.com/SanJerry007/sogou-ime-debloat) |
+| 网易有道翻译 | 11.3.24.0 | 翻译客户端（CEF），装在用户目录 | 会员特惠，AIBox、AI写作、论文工具、降重降AI 这一排入口，AI助手按钮，知识宝库和同传转写两个标签页；查询框、模型选择、文档拖放区、截图翻译、取词和划词都留着。用 hosts 拦广告域名是可选项（`-BlockAdHosts`） | [youdao-translate-debloat](https://github.com/SanJerry007/youdao-translate-debloat) |
+| 夸克与夸克网盘 | 7.4.9.1045 | Chromium 魔改浏览器，带网盘和 SYSTEM 更新服务 | “首月低至”“新人开通优惠”角标，AI视频总结、录音纪要、快传三个工具入口（改 `app.asar`，网盘照常打开、照常列出文件），以及后台悄悄下载 7.5.x 安装包（在 `{userData}\updates` 放一个归 Administrators 所有的只读占位文件） | [quark-debloat](https://github.com/SanJerry007/quark-debloat) |
+| 百度网盘 | 8.2.1.102 | 网盘客户端（Electron），带 BT 引擎、图标角标和 SYSTEM 工具服务 | 自动更新、日志上传、P2P 入站、图标角标、右键菜单、Office 加载项、通知、浏览器扩展、“打开方式”条目、开机自启和“此电脑”里的入口 | [baidu-netdisk-debloat](https://github.com/SanJerry007/baidu-netdisk-debloat) |
+
+有道、夸克、百度三行来自用引擎 1.7.0 的实机运行。还没做到的：
+
+- **有道。** 结果页广告和 AI 工具栏的改动已经写进去了，但还没在屏幕上确认过。
+- **夸克。** PC 备份卡片和侧栏快传小红点的改动没有生效，正在排查。
+- **百度。** 窗口内的广告还在。只要改动 `core.asar`，哪怕只改一个条目，登录后界面进程就会反复崩溃重启，换回原文件则一直稳定：客户端校验的是整个包。在找到这处校验之前，`core.asar` 的去广告改动默认关闭，放在 `-PatchCoreAsar` 后面，属于实验性质，不要使用。
 
 表中的版本就是当时分析的版本。偏移和路径只对这个版本有效；用引擎生成的脚本遇到其他版本会拒绝执行（加 `-Force` 时除外），直到重新分析并重建 manifest。
 
@@ -173,6 +179,7 @@ skill 会先只读地给软件做盘点，画出启动链、找出开关，写�
 - 杀毒软件可能拦截或悄悄撤销 IFEO 和 hosts 的改动。流程会复查这些改动，但无法阻止。
 - 绑定账号的软件可能踢掉甚至封禁被修改的客户端。要改安装目录里的东西，每个软件都要先得到机主的明确同意。
 - 对厂商文件的改动只对那一个版本有效：软件更新后会以 drift 失败停下来，直到重新分析；字节补丁会让这个二进制的签名失效。
+- 有些 Electron 客户端会校验整个 `.asar` 包，fuse 和锁定图都看不出来；改这种包会让界面反复崩溃，找到校验之前这类改动只能关着。
 - 封掉更新器也就收不到这个厂商的安全修复；方案里会写明代价，以及怎样手动更新。
 
 ## 语言
