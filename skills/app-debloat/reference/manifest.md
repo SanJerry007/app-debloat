@@ -94,13 +94,46 @@ when no source returns a version.
 "supported": { "versions": ["12.4.0.1234", "12.3.9.1000"] }
 ```
 
-A version matches when it equals a listed string (or the same dotted number). A range is accepted only when the
-manifest opts in explicitly with `"allowRange": true, "min": "...", "max": "..."`; leave it out unless every
-version in the range was inspected. A version that is not supported, or that could not be read at all, is refused
-by `-Apply`, `-Install` and `-Auto` (exit 2, nothing changed) unless `-Force` is passed. `-Auto` additionally writes
-a `REFUSED ... WARN:` line to `history.log`; since the watch task never passes `-Force`, an update to an unlisted
-version stops re-application until the manifest is rebuilt. The dry run prints a WARN and still shows the plan.
-The fingerprint is `version|versionDirName`; `-Auto` writes a WARN to history.log when it changes.
+A version matches when it equals a listed string (or the same dotted number); that is a **tested** version. A range
+is accepted only when the manifest opts in explicitly with `"allowRange": true, "min": "...", "max": "..."`; leave it
+out unless every version in the range was inspected.
+
+**Version Families.** `families` (optional) declares the lines of builds the manifest is expected to keep working on,
+so most vendor updates need no rebuild:
+
+```json
+"supported": { "versions": ["12.4.0.1234"], "families": ["12.4.*", {"min": "12.5", "max": "12.9.9999"}] }
+```
+
+An entry is a dotted prefix ending in `.*` (`"8.2.*"` matches `8.2.10.5`, not `8.20.1`) or `{min, max}` (inclusive,
+dotted numbers); a bare `*` is refused. A version that is not tested but falls in a family is a **new build**: the
+header reads `(new build of family 12.4.*; tested: ...)`, every version-agnostic action runs (placeholders, registry,
+firewall, services, tasks, IFEO, hosts, toasts, browser policy, ACLs, `ini-set`, `json-set`, `preboot-file-edit`),
+and only build-pinned actions wait:
+
+- vendor edits (`file-text-*`, `xml-attr-set`, `asar-edit`, `byte-patch`) whose file holds an unpinned build try the
+  same anchors on it (see Re-Pinning a New Build) and run when they fit;
+- a `file-stub` whose target is an unpinned build, a `hook` (unless the action sets `"versionAgnostic": true`, for a
+  hook that reads a setting by key) and any other action with `"buildPinned": true` are skipped;
+- a vendor edit with `"buildPinned": true` is never re-pinned, on a tested version too: it runs only while its file
+  holds a pinned sha256 (or the tool's own write over one), so it runs or waits together with an unpinned edit of
+  the same file pinned to the same sha256, and PENDs on any other build.
+
+Each skipped action prints `[PEND] [id] pending adaptation to version X: <reason>`, and after the plan:
+`new version X: N pinned edit(s) pending adaptation (ids)`. PEND is neither a warning nor a failure: `-Install` still
+registers the watch task. A version outside every family, or one that could not be read, is refused by `-Apply`,
+`-Install` and `-Auto` (exit 2, nothing changed) unless `-Force` is passed (then it is treated as a new build).
+`-Auto` additionally writes a `REFUSED ... WARN:` line to `history.log`; since the watch task never passes `-Force`,
+such an update stops re-application until the manifest is rebuilt. The dry run prints a WARN and still shows the
+plan. The fingerprint is `version|versionDirName`; `-Auto` writes a WARN to history.log when it changes, and its
+history line ends with `PENDING: <ids>` while actions wait.
+
+**New-Version Notice.** The first `-Auto` run on any version outside the tested set (a new build or a refused one)
+writes one `NOTICE: first run on version X (...)` line to `history.log` and remembers the version in `notified.txt`
+in the state folder, so it never repeats. When the owner has created `notify.cmd` in the state folder (it is never
+shipped; the folder is writable only by Administrators and SYSTEM), the engine runs it once, hidden, as
+`notify.cmd "<app name>" "<version>"` with a 60 second limit and logs its exit code. The public script holds no
+notification endpoint and the watch task downloads nothing.
 
 **core**: `files` (paths or globs, may not be changed in any way, nor any folder that contains them),
 `preserve` (paths or globs of settings files that must survive but whose content may be edited: see below),
@@ -642,6 +675,26 @@ resolved first). A DLL of the same file name loaded from somewhere else does not
   the elevated `-Apply` runs the full check (with SeDebugPrivilege enabled in its own token) and defers if anything
   stays unknown.
 
+**Re-Pinning a New Build.** When the target's sha256 is neither pinned (`expectSha256` or a learned pin) nor in the
+tool's own chain, the plan applies the same edit to the new bytes in memory. It is accepted when every anchor matches
+exactly its count (the same check as on the original) and the post-checks pass:
+
+| Check | Applies to |
+|---|---|
+| asar read-back: header, offsets, per-file integrity hash and text of every edited entry of the rebuilt archive | `asar-edit` |
+| well-formed XML (DTDs ignored) | `xml-attr-set`, any `.xml` target |
+| `node --check` on the edited script, when `node.exe` is on PATH (otherwise `JS syntax check skipped: node not found`; not applied when the original build fails it too) | `.js`, `.mjs`, `.cjs` targets and asar entries |
+
+The plan then reads `...; re-pinned for new build (anchors matched exactly; asar read-back ok; js syntax ok (dist/main.js))`.
+On `-Apply` the new sha256 goes into `learned-pins.json` in the state folder (`{"<action id>": [{sha256, path,
+version, ts, checks}]}`) together with a `note` journal line (`key repin:<path>|<id>`), before the edit is journaled;
+later runs treat it as pinned, and `-Uninstall` restores that build byte for byte. A `byte-patch` is never re-pinned
+unless its action sets `"allowRepin": true` (after the new build was checked by hand), and even then only on an exact
+pattern count. A vendor edit marked `"buildPinned": true` is never re-pinned (`re-pin refused: buildPinned: never
+re-pinned (it runs only on a pinned sha256)`). When the anchors or checks fail, the action is PEND on a new build of a family and a FAIL
+(`drift ...; re-pin refused: <reason>`) on a tested version. `scripts/Update-AppVersion.ps1` runs the same test
+read-only for every action.
+
 ## Hooks
 
 For gates that do not fit a type (an encrypted config, a vendor component table). The hooks file adds entries to
@@ -680,6 +733,7 @@ derive it at run time from the user's own install and keep it in memory.
 | `-Install` | refuses if a task named `<Prefix>Debloat-Watch` exists that the journal does not record; applies the plan first; then, only when the apply had no failures (known failures do not count), copies the script to `%ProgramData%\AppDebloat\<id>\<Prefix>Debloat.ps1` (SYSTEM and Administrators full, Users read), saves options to `options.json`, journals and registers `<Prefix>Debloat-Watch` (logon + every 6 h, current user, highest, `conhost --headless`). After a failed apply it registers nothing, prints `Watch task NOT registered` with the reason and exits 1 |
 | `-Auto` | used by the watch task: saved options, only `reapply: true` actions (placeholders deleted since they were placed are re-created, see Placeholders That Disappear), transcript to `auto.log`, one line per run in `history.log` (changes, failures, known failures as `[action-id xN, ref R]`, the FAIL text as `FAIL: <item :: error>` cut to about 200 characters each, other WARN text, fingerprint changes, refusals) |
 | `-Uninstall` | replays the journal in reverse (see below), prints the vendor files that need a reinstall; works even when the app is gone |
+| `-Interactive` | with `-Install` or `-Uninstall`, as the one-click launchers run it: keep menu, app stopped and restarted, Chinese summary (see One-Click Launchers) |
 
 At most one of `-Apply`, `-Install`, `-Uninstall`, `-Auto` per run: a combination is refused with exit 2 before
 anything else runs (`Resolve-AdMode`). `-IgnoreUninspectable <names>` combines with any mode (see Loaded-Module
@@ -699,6 +753,24 @@ identity check, unsupported or unreadable version, a foreign watch task). WARN-o
 
 Install the watch task only after the core-function probe passed (P6); a task that re-applies a broken plan every
 6 hours is worse than none.
+
+## One-Click Launchers
+
+`New-AppScript -LauncherDir <dir>` also writes `一键去广告.cmd` and `撤销.cmd` into `<dir>` (next to a copy of the
+script when that is another folder), from `templates/launcher-install.cmd` and `launcher-undo.cmd`. They are UTF-8
+without BOM, CRLF, and switch the console to code page 65001 on their second line (the first two lines are ASCII), so
+Chinese file names, folder names with spaces, parentheses or `&`, and Chinese echo text work under `cmd.exe`. Each
+finds the script by `%~dp0` and runs `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <script> -Install
+-Interactive` (or `-Uninstall`). Without admin rights it asks once by elevating `powershell.exe` itself with that command
+line through `Start-Process -Verb RunAs`, never the `.cmd`: Windows starts an elevated `.cmd` as `cmd.exe /C "%1"`,
+which splits a quoted path at `&`. A declined prompt changes nothing. Nothing is downloaded.
+
+`-Interactive` then: lists the options named `Keep*` with their `helpZh` (else `help`) and reads numbers (Enter keeps
+none; 15 seconds without a key keeps none); stops the app's processes in user sessions whose image lies under the
+install root (services are left alone); runs the mode; starts again, through Explorer so that it runs unelevated,
+the stopped exes listed in `core.restartable`, else the first running `core.files` exe; and prints a short Chinese
+summary (changes, failures, PEND count, what was kept, whether the watch task is on, how to undo) and waits for a key.
+Option entries take `helpZh`, a Chinese help text for this menu. `Interactive` is reserved as an option name.
 
 ## Safety Rules the Engine Enforces
 

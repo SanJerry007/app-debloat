@@ -58,6 +58,12 @@
     "supported": {
       "versions": [
         "5.3.1"
+      ],
+      "families": [
+        {
+          "min": "5.3.0",
+          "max": "5.9.9999"
+        }
       ]
     }
   },
@@ -84,31 +90,37 @@
     {
       "name": "KeepAi",
       "default": false,
+      "helpZh": "\u4fdd\u7559 AI \u52a9\u624b\uff1a\u5b83\u7684\u63d2\u4ef6\u548c\u6253\u5f00\u5b83\u7684\u4e24\u4e2a\u8bbe\u7f6e\u3002",
       "help": "Keep the AI assistant: its plugin and the two settings that turn it on."
     },
     {
       "name": "KeepBrowserExtension",
       "default": false,
+      "helpZh": "\u4fdd\u7559\u968f\u8f6f\u4ef6\u9644\u5e26\u7684 Fabrikam Drive \u6d4f\u89c8\u5668\u6269\u5c55\u3002\u9ed8\u8ba4\u7528 Chrome \u548c Edge \u7684\u7b56\u7565\u62e6\u6389\u5b83\uff0c\u4e4b\u540e\u6d4f\u89c8\u5668\u4f1a\u663e\u793a\u201c\u7531\u4f60\u7684\u7ec4\u7ec7\u7ba1\u7406\u201d\uff1b\u9009\u8fd9\u9879\u5c31\u4e0d\u4f1a\u51fa\u73b0\u8fd9\u884c\u63d0\u793a\u3002",
       "help": "Keep the bundled Fabrikam Drive browser extension. By default it is blocked by Chrome and Edge policy, and the browsers then show 'Managed by your organization'; this switch avoids that banner."
     },
     {
       "name": "KeepOverlays",
       "default": false,
+      "helpZh": "\u4fdd\u7559\u540c\u6b65\u72b6\u6001\u7684\u56fe\u6807\u8986\u76d6\u3002\u9ed8\u8ba4\u4f1a\u5220\u6389\uff0c\u56e0\u4e3a\u5b83\u4eec\u4f1a\u628a\u522b\u7684\u8f6f\u4ef6\u7684\u8986\u76d6\u56fe\u6807\u6324\u51fa\u8d44\u6e90\u7ba1\u7406\u5668\u7684\u6570\u91cf\u4e0a\u9650\uff08\u91cd\u542f\u8d44\u6e90\u7ba1\u7406\u5668\u540e\u751f\u6548\uff09\u3002",
       "help": "Keep the sync-status overlay identifiers. By default they are removed, because they push other apps' overlays past Explorer's limit (takes effect after Explorer restarts)."
     },
     {
       "name": "KeepP2PSeeding",
       "default": false,
+      "helpZh": "\u4fdd\u7559\u4f20\u8f93\u8fdb\u7a0b\u7684\u70b9\u5bf9\u70b9\u76d1\u542c\u3002\u9ed8\u8ba4\u62e6\u6389\u5165\u7ad9\u8fde\u63a5\uff1a\u4e0b\u8f7d\u7167\u5e38\uff0c\u53ea\u662f\u522b\u4eba\u4e0d\u80fd\u518d\u4ece\u8fd9\u53f0\u7535\u8111\u62c9\u6570\u636e\u3002",
       "help": "Keep inbound connections to the transfer host's peer-to-peer listener. By default they are blocked: downloads keep working, but peers can no longer pull from this PC."
     },
     {
       "name": "BlockHosts",
       "default": false,
+      "helpZh": "\u53e6\u5916\u5728 hosts \u6587\u4ef6\u91cc\u5c4f\u853d\u5e7f\u544a\u548c\u9065\u6d4b\u57df\u540d\u3002\u4e0d\u63a8\u8350\uff0c\u5b89\u5168\u8f6f\u4ef6\u4f1a\u62a5\u8b66\u3002",
       "help": "Also sink ad and telemetry hosts in the hosts file (discouraged: flagged by security products)."
     },
     {
       "name": "RemoveUpdaterExe",
       "default": false,
+      "helpZh": "\u628a FabrikamUpdate.exe \u6362\u6210\u5360\u4f4d\u6587\u4ef6\u5939\u3002\u5148\u5728\u66ff\u6362\u540e\u542f\u52a8\u5ba2\u6237\u7aef\uff0c\u786e\u8ba4\u80fd\u767b\u5f55\u3001\u4e0a\u4f20\u3001\u4e0b\u8f7d\uff0c\u624d\u80fd\u8bbe\u4e3a\u9ed8\u8ba4\u3002",
       "help": "Replace FabrikamUpdate.exe with a placeholder. Verify by: start the client with the updater replaced and confirm sign-in, upload and download; list the after-apply and after-reboot VER entries in verifiedBy to make it a default."
     }
   ],
