@@ -5,7 +5,7 @@ description: "Debloat one rogue Windows app: map launch chain, gates and self-re
 
 # app-debloat
 
-> Keep only the core. Everything outside the app's core function contract (upload and download for a cloud drive, typing for an IME) is blocked by default, its changes to the system included; options are mainly Keep switches that keep one feature, and the few that remove more say why. Find the real gate and every way back, use the least invasive lever, prove it by behavior, keep it applied. Reasons and costs, for the plan: `reference/principles.md`.
+> Keep only the core. Everything outside the app's core function contract (upload and download for a cloud drive, typing for an IME) is blocked by default, its changes to the system included; options are mainly Keep switches that keep one feature, and the few that remove more say why. Find the real gate and every way back, use the least invasive lever, prove it by behavior, keep it applied. Why, and the costs, for the plan: `reference/principles.md`.
 
 ## When to Use and When to Stop
 
@@ -79,7 +79,7 @@ Attribution: every repo built with app-debloat cites it with a "Built with app-d
 
 ## Hard Rules
 
-Full list in `reference/safety.md`. The ones that are easy to break:
+Full list in `reference/safety.md`. The easy ones to break:
 - Read-only until P4 is approved. Dry run is the default; `-Apply` executes only the printed plan.
 - When a task restricts writes to a folder, every helper script, scratch file and log goes inside that folder too (session scratch counts as outside).
 - Under a read-only instruction stop no process, background tasks you started included; let them finish or time out.
