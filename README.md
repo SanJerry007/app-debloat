@@ -4,7 +4,7 @@ Strip one adware-ish Windows app down to what you installed it for, and keep it 
 
 <!-- generated:badges -->
 [![Claude Code: Skill](https://img.shields.io/badge/Claude%20Code-Skill-D97757)](https://docs.claude.com/en/docs/claude-code/skills)
-[![Version: v1.3.1](https://img.shields.io/badge/Version-v1.3.1-blue)](CHANGELOG.md)
+[![Version: v1.3.2](https://img.shields.io/badge/Version-v1.3.2-blue)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 ![Platform: Windows 10 | 11](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D6)
 ![PowerShell: 5.1](https://img.shields.io/badge/PowerShell-5.1-5391FE)
