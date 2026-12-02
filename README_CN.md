@@ -23,5 +23,6 @@
 - [README.md](README.md)：用法、局限和用它做出来的仓库。
 - [docs/architecture.md](docs/architecture.md)：各部分怎么配合，能发现什么，默认拦什么、有什么副作用。
 - [SKILL.md](skills/app-debloat/SKILL.md)：流水线和硬性规则。
+- [examples/](examples/)：两个虚构软件的示例清单和生成脚本，由 `tools/make_fixtures.py` 生成。
 - [ROADMAP.md](ROADMAP.md) 和 [CHANGELOG.md](CHANGELOG.md)。
 - 引用见 [CITATION.cff](CITATION.cff)，许可证 [MIT](LICENSE)。
