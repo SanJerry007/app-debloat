@@ -2,8 +2,13 @@
 
 Strip one adware-ish Windows app down to what you installed it for, and keep it that way after every update.
 
-[![Claude Code Skill](https://img.shields.io/badge/Claude%20Code-Skill-orange?style=flat)](https://docs.anthropic.com/en/docs/claude-code)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+<!-- generated:badges -->
+[![Claude Code: Skill](https://img.shields.io/badge/Claude%20Code-Skill-D97757)](https://docs.claude.com/en/docs/claude-code/skills)
+[![Version: v1.3.1](https://img.shields.io/badge/Version-v1.3.1-blue)](CHANGELOG.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+![Platform: Windows 10 | 11](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D6)
+![PowerShell: 5.1](https://img.shields.io/badge/PowerShell-5.1-5391FE)
+<!-- /generated:badges -->
 
 [English](README.md) | [中文版](README_CN.md)
 
@@ -22,6 +27,10 @@ It is not Windows-wide debloat (use Win11Debloat or winutil), an uninstaller, ma
 ```
 
 Requirements: Windows 10 or 11, Windows PowerShell 5.1, Python 3. REA and Ghidra are optional (`scripts/setup_re_backend.ps1`).
+
+## Configuration
+
+There is no settings file. Analysis tools take their choices as arguments on each run, each app's choices live in its manifest, and an installed script keeps its Keep switches in its own state folder. The only per-machine settings are the backend tool locations that `setup_re_backend.ps1` records as user environment variables; [re-backends.md](skills/app-debloat/reference/re-backends.md#environment-variables) lists each one and what happens when it is unset.
 
 ## Use
 

@@ -2,6 +2,14 @@
 
 把一个带广告的 Windows 软件精简到只剩你装它的用途，软件更新以后也不反弹。
 
+<!-- generated:badges -->
+[![Claude Code: Skill](https://img.shields.io/badge/Claude%20Code-Skill-D97757)](https://docs.claude.com/en/docs/claude-code/skills)
+[![Version: v1.3.1](https://img.shields.io/badge/Version-v1.3.1-blue)](CHANGELOG.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+![Platform: Windows 10 | 11](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D6)
+![PowerShell: 5.1](https://img.shields.io/badge/PowerShell-5.1-5391FE)
+<!-- /generated:badges -->
+
 [English](README.md) | [中文版](README_CN.md)
 
 ## 它做什么
@@ -17,6 +25,10 @@
 ## 安装
 
 在 Claude Code 里运行 `/plugin install github:SanJerry007/app-debloat`。需要 Windows 10 或 11、Windows PowerShell 5.1 和 Python 3；REA 和 Ghidra 可选。装好后直接用中文说需求，比如“有道翻译老弹广告和 AI 助手，帮我拦掉，但别影响翻译”。
+
+## 配置
+
+没有配置文件。分析工具每次运行时用参数指定选择，每个软件的选择写在它自己的清单里，装好的脚本把 Keep 开关存在自己的状态目录。唯一和机器有关的设置是 `setup_re_backend.ps1` 记下的分析后端位置，存成用户环境变量；每个变量的含义和没设时的行为见 [re-backends.md](skills/app-debloat/reference/re-backends.md#environment-variables)（英文）。
 
 ## 延伸阅读（英文）
 
