@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here (Keep a Changelog style).
 
+## [1.3.2] - 2026-12-02
+
+### Changed
+
+- The selection record is now `.skill-profile.json` (was `profile.json`). It records that the skill has no settings file and why, and adds Platform and PowerShell badges.
+- README and README_CN carry a generated badge row (version, license, platform) and a short Configuration section.
+- `reference/re-backends.md` lists every environment variable the skill reads, who writes it and what happens when it is unset, now including `APP_DEBLOAT_PYTHON` and `APP_DEBLOAT_NO_NUMPY`.
+
 ## [1.3.1] - 2026-12-02
 
 ### Changed
