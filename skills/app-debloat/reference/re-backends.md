@@ -227,3 +227,20 @@ or none. `-Install -Component node,rea,jdk,ghidra,pymods,sysinternals` writes on
 user-writable root, verifies every download, and sets only user env vars
 `APP_DEBLOAT_NODE`, `APP_DEBLOAT_REA`, `APP_DEBLOAT_JAVA_HOME`, `GHIDRA_INSTALL_DIR`.
 `-RegisterMcp` adds the Claude Code entry at user (or `-McpScope local`) scope.
+
+### Environment Variables
+
+These are the only per-machine settings the skill reads. The process value wins over the user
+value; an unset variable falls back to the search shown.
+
+| Variable | Read By | Written By | When Unset |
+|---|---|---|---|
+| `APP_DEBLOAT_NODE` | `setup_re_backend.ps1` | `-Install -Component node` | `node-v*-win-x64` under the backend root, then `node.exe` on PATH |
+| `APP_DEBLOAT_REA` | `setup_re_backend.ps1` | `-Install -Component rea` | `rea/node_modules/rea-agents/scripts/rea.mjs` under the backend root, then `rea` on PATH |
+| `APP_DEBLOAT_JAVA_HOME` | `setup_re_backend.ps1` | `-Install -Component jdk` | `JAVA_HOME`, then `jdk-21*` under the backend root or Program Files |
+| `GHIDRA_INSTALL_DIR` | `setup_re_backend.ps1` | `-Install -Component ghidra` | `ghidra_*_PUBLIC` under the backend root |
+| `APP_DEBLOAT_PYTHON` | `setup_re_backend.ps1` | never; set it by hand | `python.exe` on PATH |
+| `APP_DEBLOAT_NO_NUMPY` | `pe_triage.py` | never; `1` forces the pure-Python path for testing | numpy is used when importable |
+
+There is no settings file: per-run analysis choices are arguments, per-app choices live in the
+app's manifest, and the Keep switches of an installed script are saved in its state folder.
