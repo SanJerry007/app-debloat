@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here (Keep a Changelog style).
 
+## [1.3.1] - 2026-12-02
+
+### Changed
+
+- The skill's design principles are back in `PHILOSOPHY.md` at the repository root, each with its reason, its cost and the alternative it rejects; SKILL.md points to it for the plan.
+- README links a new `docs/architecture.md` (components, what the analysis looks for, defaults and their side effects), a Chinese card `README_CN.md` and `ROADMAP.md` with the open work.
+
 ## [1.3.0] - 2026-12-01
 
 ### Added
