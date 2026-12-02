@@ -167,7 +167,7 @@ default true; see the table), `knownFailure` (`{reason, ref}` for the whole acti
 some of its items, see Known Failures).
 
 **Defaults and Options.** The manifest encodes the skill's rule: everything outside `core` is blocked by default,
-the app's changes to the system included (`principles.md`, Keep Only the Core). An action without `when` is a
+the app's changes to the system included (`PHILOSOPHY.md` at the repo root, Keep Only the Core). An action without `when` is a
 default.
 
 - `unless: Keep<Feature>`: the action is a default, and passing `-Keep<Feature>` skips it, which keeps that feature.

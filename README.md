@@ -5,6 +5,8 @@ Strip one adware-ish Windows app down to what you installed it for, and keep it 
 [![Claude Code Skill](https://img.shields.io/badge/Claude%20Code-Skill-orange?style=flat)](https://docs.anthropic.com/en/docs/claude-code)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
+[English](README.md) | [中文版](README_CN.md)
+
 ## What It Is (and Is Not)
 
 A Claude Code skill for one installed third-party desktop app at a time: an input method, cloud drive, translator, office suite, OEM utility or IM client. You name the app's core function (typing for an input method, upload and download for a cloud drive). The skill maps what launches each ad, AI add-on, telemetry or updater component, which config really decides whether it runs, and every path that brings it back. It then builds one PowerShell script that blocks everything outside the core by default, including the app's hooks into the rest of the system (context menus, overlays, browser extensions, Office add-ins, autostart, P2P listeners). Each `Keep*` switch keeps one feature you still want.
@@ -56,8 +58,9 @@ Each repo's README states its script's defaults, side effects and Keep switches.
 ## Learn More
 
 - [SKILL.md](skills/app-debloat/SKILL.md): the pipeline, the app-specific checks and the hard rules.
-- [Principles](skills/app-debloat/reference/principles.md), [levers](skills/app-debloat/reference/levers.md), [manifest and engine actions](skills/app-debloat/reference/manifest.md), [safety](skills/app-debloat/reference/safety.md), [maintenance after vendor updates](skills/app-debloat/reference/maintenance.md).
-- [Changelog](CHANGELOG.md).
+- [How it works](docs/architecture.md): the components, what the analysis looks for, defaults and their side effects.
+- [Philosophy](PHILOSOPHY.md), [levers](skills/app-debloat/reference/levers.md), [manifest and engine actions](skills/app-debloat/reference/manifest.md), [safety](skills/app-debloat/reference/safety.md), [maintenance after vendor updates](skills/app-debloat/reference/maintenance.md).
+- [Roadmap](ROADMAP.md) and [changelog](CHANGELOG.md).
 
 ## Citation and License
 
