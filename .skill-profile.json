@@ -28,9 +28,9 @@
   "pending": {},
   "declined": {},
   "configuration": {
-    "decision": "none",
-    "why": "No standing settings exist. Analysis tools take per-run arguments chosen for the binary at hand; per-app choices live in each app's manifest (DATA in the companion) and in the Keep* options the installed script saves under %ProgramData%/AppDebloat/<id>; backend tool locations are per-machine user environment variables that setup_re_backend.ps1 discovers and records (APP_DEBLOAT_NODE, APP_DEBLOAT_REA, APP_DEBLOAT_JAVA_HOME, APP_DEBLOAT_PYTHON, GHIDRA_INSTALL_DIR; listed in reference/re-backends.md). APP_DEBLOAT_NO_NUMPY is a test switch, and JAVA_HOME, REA_ANALYSIS_PROVIDER, CLAUDE_CONFIG_DIR, PUBLIC and USERDOMAIN are platform or third-party variables.",
-    "reopen": "Code first reads a standing setting that one user keeps across runs or machines, such as a default Keep* policy or a shared triage threshold, from the companion"
+    "decision": "pending",
+    "why": "No standing settings live in a companion: analysis tools take per-run arguments, per-app choices live in each app's manifest (DATA in the companion) and in the Keep* options the installed script saves under %ProgramData%/AppDebloat/<id>. The skill does read its own environment variables, not yet declared in a schema: the per-machine backend locations setup_re_backend.ps1 discovers and records (APP_DEBLOAT_NODE, APP_DEBLOAT_REA, APP_DEBLOAT_JAVA_HOME, APP_DEBLOAT_PYTHON, GHIDRA_INSTALL_DIR; listed in reference/re-backends.md) and the test switch APP_DEBLOAT_NO_NUMPY.",
+    "reopen": "Declare those variables in a config.schema.json whose x-config carries only env, or earlier when code first reads a standing setting that one user keeps across runs or machines, such as a default Keep* policy or a shared triage threshold, from the companion"
   },
   "badges": [
     {
