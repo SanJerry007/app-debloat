@@ -22,6 +22,10 @@ The script is a dry run by default, journals every change, undoes it on request 
 
 It is not Windows-wide debloat (use Win11Debloat or winutil), an uninstaller, malware response or a browser ad blocker. It never unlocks paid features and never publishes modified vendor files or keys.
 
+## Why It Works This Way
+
+Apps like these are built to survive the usual cleanup: a settings toggle often only hides the entry point while the component still loads, and a deleted component comes back days later through a repair service. So the skill first finds the switch that really decides and every way back, then applies the lightest reversible lever, and verifies by processes, modules and network behavior rather than by whether files exist. The reason and cost of each principle are in [PHILOSOPHY.md](PHILOSOPHY.md).
+
 ## Install
 
 <!-- generated:install -->
