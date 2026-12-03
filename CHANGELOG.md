@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here (Keep a Changelog style).
 
+## [1.3.3] - 2026-12-02
+
+### Changed
+
+- README.md and README_CN.md are a language pair again: `creator_language` (zh-CN) is recorded in `.skill-profile.json`, both files carry a generated language switcher, and the install command and documentation list are rendered for each language.
+- README_CN.md is now a full Chinese README (usage, limitations, repos built with app-debloat), not a short card.
+
 ## [1.3.2] - 2026-12-02
 
 ### Changed
