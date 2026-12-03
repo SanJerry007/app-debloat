@@ -1,9 +1,7 @@
 {
   "schema_version": 1,
+  "creator_language": "zh-CN",
   "selected": {
-    "README_CN.md": {
-      "why": "Chinese-facing: the target apps and the one-click launchers serve Chinese-speaking users"
-    },
     "ROADMAP.md": {
       "why": "committed public work users wait for",
       "watch": [
