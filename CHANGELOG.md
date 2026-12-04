@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here (Keep a Changelog style).
 
+## [1.4.0] - 2026-12-04
+
+### Changed
+
+- The private companion follows one tree, `layout.json`, with a description on every node; it replaces `storage.contract.json`. One app is one folder under `data/apps/<id>/`: ledger, analysis, plan, manifest, hooks and verification record at its top, the current build in `build/`, earlier builds in `releases/`, round reports and sweep tables in `reports/`, tool output in `snapshots/`, `triage/` and `screens/`, cited transcripts in `scratch/`. Work over several apps goes to `batches/`, design research to `research/`, evaluation to `eval/`; vendor working folders go to the machine-local `work`.
+- SKILL.md and the reference files ask for paths by address (`python -m fleet_guards.layout_cli path <repo> apps app=<id> --write`, `$App` and `$Work` in commands) instead of `<private dir>` placeholders. The companion root override is `APP_DEBLOAT_CONFIG`; `APP_DEBLOAT_DATA_DIR` is retired.
+- New `DATA.md` and `DATA_CN.md` describe what the skill keeps, with the generated tree.
+
+### Added
+
+- `skills/app-debloat/config/migrations.json` with transition 0 to 1 (`m0001_layout.py`): moves an existing companion into the tree by rule, rewrites ledger `path` and `snapshot` anchors that name a moved file, and refuses any file no rule covers. Dry run by default; `--apply` stages with git and never commits.
+
 ## [1.3.3] - 2026-12-02
 
 ### Changed
