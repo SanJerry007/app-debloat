@@ -1,0 +1,12 @@
+{
+  "transitions": [
+    {
+      "from": 0,
+      "to": 1,
+      "kind": "layout",
+      "layout": "v1.json",
+      "module": "m0001_layout.py",
+      "summary": "Adopt layout.json: per-app folders, the evaluation and the research move under data/; inside each app folder the built script and launchers go to build/, earlier builds to releases/, reports and sweep tables to reports/, root-level captures to snapshots/ and screenshots/ to screens/; ledger anchors follow; loose files under apps/ go to batches/"
+    }
+  ]
+}

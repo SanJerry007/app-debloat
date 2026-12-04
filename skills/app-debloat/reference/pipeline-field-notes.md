@@ -37,7 +37,7 @@ A failure that is understood and accepted is recorded, never ignored. Typical ca
 
 **Core Functions That Need Input.** Under a no-input rule a lookup, OCR, document translation or an upload cannot be exercised. Do not mark them passed. Move them to the owner's after-reboot list in `verification.md` with exact steps and the pass condition. Typing is allowed only into a window the agent itself opened (`safety.md`, Keystrokes).
 
-**Scratch.** Transcripts and small captures go to the run's scratch folder in the private companion. Delete scratch files over 50 MB once their findings are in the ledger (`safety.md`, Public Versus Private Data).
+**Scratch.** Transcripts and small captures go to the app's `scratch/` folder in the private companion. Delete scratch files over 50 MB once their findings are in the ledger (`safety.md`, Public Versus Private Data).
 
 ## P7 Keep Applied
 
