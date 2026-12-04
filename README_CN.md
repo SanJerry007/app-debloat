@@ -75,6 +75,7 @@
 ## 文档
 
 <!-- generated:docs -->
+- [DATA_CN.md](DATA_CN.md)
 - [PHILOSOPHY.md](PHILOSOPHY.md)（英文）
 - [ROADMAP.md](ROADMAP.md)（英文）
 - [docs/architecture.md](docs/architecture.md)（英文）

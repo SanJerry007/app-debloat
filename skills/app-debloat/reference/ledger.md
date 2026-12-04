@@ -13,7 +13,8 @@ snapshots and traces it points at, never in the tool repo. Examples below are sy
 ## File and Format
 
 One JSON object per line in `ledger.jsonl`, in the app's private folder. It is the one ledger:
-`analysis.md` and `plan.md` are views written from it, never a second store. Append new entries;
+`analysis.md` and `plan.md` are views written from it, never a second store. A `path` or `snapshot`
+anchor names a file relative to the app's folder (`snapshots/after-login.json`). Append new entries;
 change an existing entry only to update `status`, `stale`, `superseded_by`, `anchors` or `notes`
 (with a new `updated` date). Never renumber or reuse an ID.
 

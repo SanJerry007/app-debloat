@@ -22,13 +22,13 @@ A version outside every family is still refused until the manifest is rebuilt.
 
 1. **Detect.** A `NOTICE` or `PENDING:` line in `%ProgramData%\AppDebloat\<id>\history.log`, the owner's
    `notify.cmd` message, or a vendor release note. Note the version and take a fresh inventory snapshot of the new
-   build (`inventory.ps1 -Out <private dir>\after-update.json`).
+   build (`inventory.ps1 -Out $App\snapshots\after-update.json`).
 2. **Check.** Run `scripts/Update-AppVersion.ps1` (read-only) against the manifest, with the snapshot taken on the
    old build:
 
    ```powershell
    & "$S\Update-AppVersion.ps1" -ManifestPath <manifest> -HooksPath <hooks> `
-       -PreviousSnapshot <private dir>\before.json -CurrentSnapshot <private dir>\after-update.json
+       -PreviousSnapshot $App\snapshots\before.json -CurrentSnapshot $App\snapshots\after-update.json
    ```
 
    It resolves the root with the identity checks, classes the version (tested, new build of a family, outside every
@@ -59,7 +59,7 @@ A version outside every family is still refused until the manifest is rebuilt.
 6. **Publish.** `scripts/Publish-Update.ps1` (local only, no CI) rebuilds the script and launchers from manifest
    and hooks into a temp folder, lists what changed in the public repo folder, bumps the patch version in
    `CHANGELOG.md` and the README badges, scans every file it would publish and every tracked file with the PII
-   patterns you pass (`-PiiPattern`, or `-PiiPatternFile` kept in the private companion; the script holds none),
+   patterns you pass (`-PiiPattern`, or `-PiiPatternFile` pointing at the companion's `pii-patterns` file; the script holds none),
    and asserts that `gh` is signed in as `-GhAccount`. Dry run by default; `-Execute` commits with a short English
    message (hooks run), pushes and creates the release with the script, both launchers and a zip of all three. Before the scan
    it fills whatever attribution the repo lacks (next section); it never refuses over it.

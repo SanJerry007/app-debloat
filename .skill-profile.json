@@ -21,6 +21,12 @@
         "tools/make_fixtures.py",
         "skills/app-debloat/scripts/DebloatEngine.ps1"
       ]
+    },
+    "DATA.md": {
+      "why": "real runs keep many kinds of private files; the companion tree and its descriptions",
+      "watch": [
+        "layout.json"
+      ]
     }
   },
   "pending": {},

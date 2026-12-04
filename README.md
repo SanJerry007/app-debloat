@@ -75,6 +75,7 @@ Each repo's README states its script's defaults, side effects and Keep switches.
 ## Documentation
 
 <!-- generated:docs -->
+- [DATA.md](DATA.md)
 - [PHILOSOPHY.md](PHILOSOPHY.md)
 - [ROADMAP.md](ROADMAP.md)
 - [docs/architecture.md](docs/architecture.md)

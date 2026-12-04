@@ -160,7 +160,7 @@ module and RVA:
 
 `-q` without a timeout exits as soon as the script loads and leaves an empty log, so always
 pass `-t <seconds>` (`--timeout`). A spawned target (`-f`) inherits the shell's working directory,
-so `Push-Location` into a private scratch folder first (`safety.md` section 10):
+so `Push-Location $Work` first (`safety.md` section 10):
 
 ```powershell
 Push-Location C:\work\cwd   # private working directory for spawned targets
