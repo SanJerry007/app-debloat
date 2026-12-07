@@ -64,6 +64,21 @@ A version outside every family is still refused until the manifest is rebuilt.
    message (hooks run), pushes and creates the release with the script, both launchers and a zip of all three. Before the scan
    it fills whatever attribution the repo lacks (next section); it never refuses over it.
 
+## Helping Users Find the Right Script
+
+The plugin README links to the ready-made scripts. Start a new script's English and Chinese READMEs
+from the [per-app README template](../templates/per-app-readme.md). Fill it from the released script
+and the documented result for its tested build. Use the same evidence when updating existing READMEs.
+The publisher adds a credit linking readers back to the skill's installation instructions.
+
+Choose alternatives that answer the same user request. Check each feature on the other project's own
+page, link it in the comparison, and describe when each tool fits. Scope numbers to the build and
+observation that produced them. For the plugin, edit the dated rows in `alternatives.json` once for
+both languages. Run `python tools/render_listing.py` from the repository root to refresh both tables,
+the skill description, marketplace and install commands. Use `--sync-github` to set the plugin's
+GitHub description from its English README lead and topics from its manifest keywords. For a script
+repository, use its own English lead and topics for the app, Windows and PowerShell.
+
 ## Attribution in Public Repos
 
 Owner rule (2026-11-30): every public repo whose script app-debloat produced cites the skill. Each such repo has:

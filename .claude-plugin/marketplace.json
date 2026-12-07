@@ -1,0 +1,28 @@
+{
+  "name": "app-debloat",
+  "owner": {
+    "name": "SanJerry007"
+  },
+  "metadata": {
+    "description": "Use when someone wants to block ads, telemetry or auto-updaters in one Windows desktop app and keep its core features. Builds a reversible PowerShell script. 适合想去掉某个 Windows 软件的广告弹窗、保留主要功能的用户。"
+  },
+  "plugins": [
+    {
+      "name": "app-debloat",
+      "source": "./",
+      "description": "Use when someone wants to block ads, telemetry or auto-updaters in one Windows desktop app and keep its core features. Builds a reversible PowerShell script. 适合想去掉某个 Windows 软件的广告弹窗、保留主要功能的用户。",
+      "tags": [
+        "debloat",
+        "windows",
+        "bloatware-removal",
+        "adware",
+        "telemetry",
+        "powershell",
+        "agent-skills",
+        "claude-code",
+        "claude-plugin",
+        "claude-skill"
+      ]
+    }
+  ]
+}

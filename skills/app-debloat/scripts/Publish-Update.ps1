@@ -87,6 +87,8 @@ function Add-AdAttribution {
             if (-not $has) { $t = $t.TrimEnd() + "$nl$nl" + ($(if ($w -eq 'zh') { $zh } else { $en }) -replace "`n", $nl) + $nl }
         }
         $t = $t -replace 'app-debloat engine \d+\.\d+\.\d+', "app-debloat engine $ev" -replace 'app-debloat 引擎 \d+\.\d+\.\d+', "app-debloat 引擎 $ev" -replace $upRx, $up
+        # Point the README credit at the plugin install instructions, including existing credits.
+        $t = $t.Replace("[app-debloat]($up)", "[app-debloat]($up#install)")
         if ($t -ne $o) { $edits[$rd.FullName] = $t; Step 'INFO' "$($rd.Name): app-debloat badge and credit section filled or refreshed" }
     }
     if (-not $readmes.Count) { Step 'WARN' 'no README*.md in the repo: add one; the attribution goes into it on the next run' }

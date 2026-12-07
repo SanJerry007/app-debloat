@@ -1,6 +1,6 @@
 ---
 name: "app-debloat"
-description: "Debloat one rogue Windows app: map launch chain, gates and self-repair, then durably block its ads, AI add-ons, telemetry and updaters. Not Windows-wide debloat or uninstall."
+description: "Use when someone wants to block ads, telemetry or auto-updaters in one Windows desktop app and keep its core features. Builds a reversible PowerShell script. 适合想去掉某个 Windows 软件的广告弹窗、保留主要功能的用户。"
 ---
 
 # app-debloat
@@ -74,6 +74,7 @@ python -I "$S\new_files_since.py" --since <ISO time> --out $App\snapshots\new-fi
 - `plan.md`: follows `reference/plan-template.md` exactly. Includes what is kept and why, each side effect on other software with its Keep switch, and what cannot be blocked safely.
 - `<App>Debloat.ps1`: built from the manifest; dry run by default.
 - Verification record: counts and probe results before, after apply, after reboot, after a triggered repair.
+- For public scripts, draft both READMEs from the [per-app template](templates/per-app-readme.md) and follow the [comparison and listing guidance](reference/maintenance.md#helping-users-find-the-right-script).
 
 Ledgers, snapshots, journals and verification records are DATA: the owner's private companion repo only. Every file there has a node in `layout.json` (the tree with descriptions is in `DATA.md`); ask `fleet_guards.layout_cli` for an address and never build a companion path by hand. One app is one folder (`apps`, named by the manifest id): ledger, analysis, plan, manifest, hooks and verification record at its top; the current build in `build/`, earlier builds in `releases/`, round reports and sweep tables in `reports/`, tool output in `snapshots/`, `triage/` and `screens/`, cited transcripts and probe scripts in `scratch/`. Work over several apps at once goes to `batches`; vendor working directories and captures over 50 MB go to the machine-local `work`. A public per-app repo gets only the script, launchers, docs and synthetic examples; its README states each side effect and Keep switch.
 

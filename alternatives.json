@@ -1,0 +1,23 @@
+{
+  "checked": "2026-12-06",
+  "tools": [
+    {
+      "name": "app-debloat",
+      "source": "skills/app-debloat/SKILL.md",
+      "en": ["Keep using one Windows app while blocking unwanted components.", "Generates a PowerShell script with a preview, per-feature options and undo."],
+      "zh": ["继续使用某个 Windows 软件，只拦掉不想要的组件。", "生成 PowerShell 脚本，可先预览、按功能选择保留项，也能撤销。"]
+    },
+    {
+      "name": "PopKiller",
+      "source": "https://github.com/lmg325586/PopKiller#功能特性",
+      "en": ["Close recurring pop-up windows.", "Matches rules against the process or window title. You can pick a visible window to create a rule."],
+      "zh": ["关掉反复出现的弹窗。", "可按进程或窗口标题匹配规则，也可以点选屏幕上的弹窗来创建规则。"]
+    },
+    {
+      "name": "Win11Debloat",
+      "source": "https://github.com/Raphire/Win11Debloat#win11debloat",
+      "en": ["Clean up Windows itself.", "Runs PowerShell to remove selected preinstalled apps, disable Windows telemetry and customize the interface."],
+      "zh": ["精简 Windows 系统。", "通过 PowerShell 移除选定的预装应用、关闭 Windows 遥测、调整系统界面。"]
+    }
+  ]
+}

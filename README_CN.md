@@ -4,7 +4,7 @@
 [English](README.md) | **简体中文**
 <!-- /generated:languages -->
 
-把一个带广告的 Windows 软件精简到只剩你装它的用途，软件更新以后也不反弹。
+想关掉某个 Windows 软件的广告弹窗、遥测或自动更新，又想保留常用功能？这个 Claude Code 技能会针对你装的那款软件生成一份可撤销的 PowerShell 脚本。
 
 <!-- generated:badges -->
 [![Claude Code: Skill](https://img.shields.io/badge/Claude%20Code-Skill-D97757)](https://docs.claude.com/en/docs/claude-code/skills)
@@ -14,13 +14,23 @@
 ![PowerShell: 5.1](https://img.shields.io/badge/PowerShell-5.1-5391FE)
 <!-- /generated:badges -->
 
-## 它做什么，不做什么
+## 怎么用它精简软件
 
-这是一个 Claude Code skill，一次只处理一个装好的第三方桌面软件：输入法、网盘、翻译软件、办公套件、厂商工具或聊天客户端。你先说清它的核心用途（输入法是打字，网盘是上传下载），skill 再只读分析：广告、AI 插件、遥测和更新器各由谁拉起，哪份配置真正决定它们跑不跑，哪些路径会把它们装回来。分析完生成一个 PowerShell 脚本，核心以外的东西默认全部拦掉，软件伸到系统别处的手脚（右键菜单、图标角标、浏览器扩展、Office 加载项、开机自启、P2P 监听）也一并撤回。还想留哪个功能，打开对应的 `Keep*` 开关就行。
+先告诉它哪些功能要留，比如输入法要能打字、同步词库。它会检查已经安装的软件，找出谁在启动广告组件、谁又会把组件装回来，再列出处理方案。生成的脚本默认先预览，想留下哪项可选功能，就打开对应的 `Keep*` 开关。
 
-脚本默认只演练，每一步改动都记日志，随时能完整撤销，装好后在登录时和每 6 小时自动重新确认一遍。改厂商界面文件只在你自己的机器上做，按 sha256 钉在分析过的那份原文件上，撤销时逐字节还原。
+在搜狗拼音 15.5.0.2004 上，项目记录了屏蔽两个 SDK 前后的变化：`SGTool` 从 49 个线程降到约 9 个，进程仍在运行。[搜狗拼音案例（英文）](skills/app-debloat/reference/case-sogou.md#sdk-dll-removal-with-evidence)
 
-它不做整个 Windows 的精简（那是 Win11Debloat、winutil 的活），也不是卸载工具、杀毒工具或浏览器广告拦截器。它从不解锁付费功能，也从不发布改过的厂商文件或密钥。
+## 哪个工具适合你？
+
+<!-- generated:comparison -->
+| 工具 | 适合什么情况 | 具体做法 |
+| --- | --- | --- |
+| [app-debloat](skills/app-debloat/SKILL.md) | 继续使用某个 Windows 软件，只拦掉不想要的组件。 | 生成 PowerShell 脚本，可先预览、按功能选择保留项，也能撤销。 |
+| [PopKiller](https://github.com/lmg325586/PopKiller#功能特性) | 关掉反复出现的弹窗。 | 可按进程或窗口标题匹配规则，也可以点选屏幕上的弹窗来创建规则。 |
+| [Win11Debloat](https://github.com/Raphire/Win11Debloat#win11debloat) | 精简 Windows 系统。 | 通过 PowerShell 移除选定的预装应用、关闭 Windows 遥测、调整系统界面。 |
+
+资料核对日期：2026-12-06。
+<!-- /generated:comparison -->
 
 ## 为什么这样设计
 
@@ -28,9 +38,15 @@
 
 ## 安装
 
+在 Claude Code 2.1.275 或更高版本的会话里运行第一条命令。用 skills CLI 安装则运行第二条。
+
 <!-- generated:install -->
 ```text
-/plugin install github:SanJerry007/app-debloat
+/plugin install app-debloat --marketplace SanJerry007/app-debloat
+```
+
+```bash
+npx skills add SanJerry007/app-debloat
 ```
 <!-- /generated:install -->
 

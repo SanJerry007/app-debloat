@@ -4,7 +4,7 @@
 **English** | [简体中文](README_CN.md)
 <!-- /generated:languages -->
 
-Strip one adware-ish Windows app down to what you installed it for, and keep it that way after every update.
+A Claude Code skill that builds a reversible PowerShell script to block ads, telemetry and auto-updaters in one Windows desktop app while keeping the features you use.
 
 <!-- generated:badges -->
 [![Claude Code: Skill](https://img.shields.io/badge/Claude%20Code-Skill-D97757)](https://docs.claude.com/en/docs/claude-code/skills)
@@ -14,13 +14,23 @@ Strip one adware-ish Windows app down to what you installed it for, and keep it 
 ![PowerShell: 5.1](https://img.shields.io/badge/PowerShell-5.1-5391FE)
 <!-- /generated:badges -->
 
-## What It Is (and Is Not)
+## How It Works
 
-A Claude Code skill for one installed third-party desktop app at a time: an input method, cloud drive, translator, office suite, OEM utility or IM client. You name the app's core function (typing for an input method, upload and download for a cloud drive). The skill maps what launches each ad, AI add-on, telemetry or updater component, which config really decides whether it runs, and every path that brings it back. It then builds one PowerShell script that blocks everything outside the core by default, including the app's hooks into the rest of the system (context menus, overlays, browser extensions, Office add-ins, autostart, P2P listeners). Each `Keep*` switch keeps one feature you still want.
+Tell the agent what should keep working, such as typing and dictionary sync in an input method. It inspects the installed app, identifies what starts or restores unwanted components, and shows you a plan. The generated script previews the changes by default. Its `Keep*` switches let you retain optional features.
 
-The script is a dry run by default, journals every change, undoes it on request and re-applies itself at logon and every 6 hours. Vendor UI edits run only on your machine, pinned by sha256 to the analysed file and undone byte for byte.
+On Sogou Pinyin 15.5.0.2004, the project recorded 49 threads in `SGTool` before blocking two SDKs and about 9 afterward. The process kept running. [Sogou case report](skills/app-debloat/reference/case-sogou.md#sdk-dll-removal-with-evidence)
 
-It is not Windows-wide debloat (use Win11Debloat or winutil), an uninstaller, malware response or a browser ad blocker. It never unlocks paid features and never publishes modified vendor files or keys.
+## Which Tool Fits?
+
+<!-- generated:comparison -->
+| Tool | When to Use It | What It Does |
+| --- | --- | --- |
+| [app-debloat](skills/app-debloat/SKILL.md) | Keep using one Windows app while blocking unwanted components. | Generates a PowerShell script with a preview, per-feature options and undo. |
+| [PopKiller](https://github.com/lmg325586/PopKiller#功能特性) | Close recurring pop-up windows. | Matches rules against the process or window title. You can pick a visible window to create a rule. |
+| [Win11Debloat](https://github.com/Raphire/Win11Debloat#win11debloat) | Clean up Windows itself. | Runs PowerShell to remove selected preinstalled apps, disable Windows telemetry and customize the interface. |
+
+Sources checked on 2026-12-06.
+<!-- /generated:comparison -->
 
 ## Why It Works This Way
 
@@ -28,9 +38,15 @@ Apps like these are built to survive the usual cleanup: a settings toggle often 
 
 ## Install
 
+For Claude Code 2.1.275 or later, use the first command in a session. For the skills CLI, use the second.
+
 <!-- generated:install -->
 ```text
-/plugin install github:SanJerry007/app-debloat
+/plugin install app-debloat --marketplace SanJerry007/app-debloat
+```
+
+```bash
+npx skills add SanJerry007/app-debloat
 ```
 <!-- /generated:install -->
 
@@ -61,7 +77,7 @@ End users can double-click `一键去广告.cmd` next to the script; `撤销.cmd
 - Some Electron clients check the whole `.asar`; edits there stay off until that check is found.
 - Blocking an updater also blocks the vendor's security fixes.
 
-## Built with app-debloat
+## Ready-Made Scripts
 
 | App | Repo |
 |---|---|

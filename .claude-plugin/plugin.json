@@ -1,7 +1,7 @@
 {
   "name": "app-debloat",
   "version": "1.4.0",
-  "description": "Debloat one rogue Windows app: map launch chain, gates and self-repair, then durably block its ads, AI add-ons, telemetry and updaters. Not Windows-wide debloat or uninstall.",
+  "description": "Use when someone wants to block ads, telemetry or auto-updaters in one Windows desktop app and keep its core features. Builds a reversible PowerShell script. 适合想去掉某个 Windows 软件的广告弹窗、保留主要功能的用户。",
   "author": {
     "name": "SanJerry007"
   },
@@ -10,10 +10,13 @@
   "keywords": [
     "debloat",
     "windows",
-    "reverse-engineering",
+    "bloatware-removal",
     "adware",
     "telemetry",
     "powershell",
-    "skill"
+    "agent-skills",
+    "claude-code",
+    "claude-plugin",
+    "claude-skill"
   ]
 }
